@@ -37,8 +37,8 @@ public:
     static u32 GetErrorBMGId(u32 error); //80649da4
 
     PageManipulatorManager manipulatorManager; //0x44
-    u8 unknown_0x188[4];
-    u32 error; //0x18c  
+    u32 errorType; //0x188 RKNet's error type (from the section params at 0x500): A leaves to the main menu for 1, 2 and 4 (OnClick), not for 5
+    u32 error; //0x18c the error code, shown with type 1
     MessageWindowControl messageWindow; //0x190
     LayoutUIControl aButtonTPL; //0x304
     PtmfHolder_1A<DisconnectError, void, u32> onClickHandler; //0x478 80649fd8

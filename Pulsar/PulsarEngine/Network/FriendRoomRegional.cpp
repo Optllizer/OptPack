@@ -8,6 +8,7 @@
 #include <Config.hpp>
 #include <PulsarSystem.hpp>
 #include <Network/Network.hpp>
+#include <Network/OnlineMode.hpp>
 
 namespace Pulsar {
 namespace Network {
@@ -135,6 +136,11 @@ static void ApplyNextSection(SectionMgr* sectionMgr, SectionId nextSectionId, u3
 }
 
 static void SetNextSectionRegionalHook(SectionMgr* sectionMgr, SectionId nextSectionId, u32 animDirection) {
+    //A Direct Join room never turns into a Retro WFC worldwide one: there is no server to match on (its hosts aren't offered these starts)
+    if (IsDirectJoinPicked()) {
+        ApplyNextSection(sectionMgr, nextSectionId, animDirection);
+        return;
+    }
     SetRegionId(REGIONID);
     bool isFroom = RKNet::Controller::sInstance->roomType == RKNet::ROOMTYPE_FROOM_HOST ||
                    RKNet::Controller::sInstance->roomType == RKNet::ROOMTYPE_FROOM_NONHOST;
