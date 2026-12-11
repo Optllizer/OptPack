@@ -3,6 +3,8 @@
 #include <MarioKartWii/Driver/DriverManager.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <Network/GPReport.hpp>
+#include <DirectJoin/DirectJoin.hpp>
+#include <DirectJoin/Net/TableReporter.hpp>
 
 namespace Pulsar {
 
@@ -21,6 +23,9 @@ void UpdateRaceInstances() {
         sLastRaceStage = raceInfo->stage;
         if (sLastRaceStage == RACESTAGE_FINISHED) {
             Network::ReportU32("wl:mkw_race_stage", sLastRaceStage);
+            //Direct Join: to a table bot that asked the host for the results, if any. Only in a Direct Join room: the
+            //pack this comes from calls it in every online race, and a bot that asked once would get Retro WFC's results too
+            if(DirectJoin::Mgr::IsActive()) DirectJoin::Net::EmitRaceResultsToBot();
         }
     }
 }
