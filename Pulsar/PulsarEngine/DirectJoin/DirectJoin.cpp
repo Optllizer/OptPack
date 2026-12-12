@@ -94,9 +94,6 @@ void Mgr::Reset() {
     traversalHostIp = 0;
     traversalHostPort = 0;
     traversalAnswerMs = 0;
-    lastNewcomerIp = 0;
-    lastNewcomerPort = 0;
-    lastNewcomerTime = 0;
 }
 
 // Expose the Nintendo SDK socket close function at the top of DirectJoin.cpp
@@ -326,15 +323,10 @@ void Mgr::Update() {
             break;
         }
 
-        case STAGE_IN_ROOM: {
-            // Send a keep-alive packet to prevent router UDP timeouts while idling
-            if (stageFrames % 900 == 0) {
-                if (mode == MODE_GUEST && hostIp != 0) {
-                    SendControl(hostIp, hostPort, ControlPacket::KEEP_ALIVE);
-                } 
-            }
+        case STAGE_IN_ROOM:
+            // The game's own packets and GT2's keep-alives hold the route open. The pack this comes from sent the host
+            // a KEEP_ALIVE here, which would have cost a guest its connection (IsControlPacket, DirectTransport.cpp).
             break;
-        }
 
         case STAGE_FAILED:
         case STAGE_IDLE:

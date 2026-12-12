@@ -246,6 +246,11 @@ kmCall(0x800d66ac, RetryReservingDirect);
 // This hook also runs at exactly the right moment to re-point newNodeInfo: RESV_OK overwrote
 // it with the host's ADVERTISED endpoint (its STUN result), which is wrong whenever the two
 // peers share a NAT. The proven endpoint is the HELLO_ACK's source address.
+//
+// Not in the pack this comes from: only when it is the host that answered. In rooms of 3+ the guests reserve
+// with each other the same way (mesh making, DWCi_MatchProcess's CL_WAITING case), and that pack pointed those
+// at the host too, so two guests never got a connection of their own. Another guest's advertised endpoint is
+// where the host sees it, and where the reservation it just answered went: right as it is.
 kmRuntimeUse(0x801ede88);  // SOGetHostID
 static u32 NNSelfAddressForRouting() {
     typedef u32 (*SOGetHostIDFn)(void);
@@ -253,7 +258,10 @@ static u32 NNSelfAddressForRouting() {
     if (!Mgr::IsGuest()) return soGetHostID();
     Mgr& mgr = Mgr::sInstance;
     DWC::MatchControl* mc = DWC::MatchControl::sInstance;
-    if (mc != nullptr && mgr.hostIp != 0) {
+    if (mc != nullptr && mc->newNodeInfo.pid != mgr.hostPid) {
+        OS::Report("DJ: routing to another guest %08x:%d pid=%u\n", mc->newNodeInfo.publicIP, mc->newNodeInfo.publicPort,
+                   mc->newNodeInfo.pid);
+    } else if (mc != nullptr && mgr.hostIp != 0) {
         OS::Report("DJ: routing to host %08x:%d (RESV_OK advertised %08x:%d)\n", mgr.hostIp, mgr.hostPort,
                    mc->newNodeInfo.publicIP, mc->newNodeInfo.publicPort);
         mc->newNodeInfo.publicIP = mgr.hostIp;
@@ -262,6 +270,62 @@ static u32 NNSelfAddressForRouting() {
     return 0x01010101;  // any address outside 10/8, 172.16/12 and 192.168/16
 }
 kmCall(0x800dba5c, NNSelfAddressForRouting);
+
+// --- Guest: another guest doesn't answer (not in the pack this comes from) ---------------
+// DWC stops trying to connect two guests after 5 failed retries (NodeInfo::nnTryCount), but doesn't count a
+// reservation nobody answers: its servers always deliver one. Here two guests may have no way to each other
+// (one on the host's own network, a strict router), and would try for the whole session, busy 6 seconds of
+// every 9 and deaf to the room's changes meanwhile. So these count too. The host goes on relaying between them.
+static BOOL StopMeshMakingUnanswered() {
+    DWC::MatchControl* mc = DWC::MatchControl::sInstance;
+    if (Mgr::IsGuest() && mc != nullptr && mc->inMeshMaking != 0) {
+        const int count = mc->nodeCount < 32 ? mc->nodeCount : 32;
+        for (int i = 0; i < count; ++i) {
+            DWC::NodeInfo& node = mc->nodes[i];
+            if (node.pid != mc->newNodeInfo.pid) continue;
+            ++node.nnTryCount;
+            OS::Report("DJ: no answer from guest %08x:%d pid=%u (%d)\n", node.publicIP, node.publicPort, node.pid, node.nnTryCount);
+            break;
+        }
+    }
+    return DWC::DWCi_StopMeshMaking();
+}
+kmCall(0x800d66b4, StopMeshMakingUnanswered);
+
+// --- Guest: a newcomer is announced while we are busy (not in the pack this comes from) ---
+// When somebody joins, the host sends everybody a SYN, and closes whoever doesn't answer it within 7 seconds (5 per
+// member in the game: Race/WiiLinkCodes.cpp). DWC only answers while it waits (CL_WAITING): not while it tries to
+// connect to another guest, nor while a cancelled join isn't confirmed yet. The command that ends those first (NEW_PID_AID) is a plain datagram: when it
+// got lost, a newcomer cost this guest its place. The SYN is sent until it arrives, so it ends them as well here.
+static void ProcessSynWhileBusy(u8 aid, u32 type, void* data) {
+    DWC::MatchControl* mc = DWC::MatchControl::sInstance;
+    if (Mgr::IsGuest() && type == 1 && mc != nullptr && mc->state != DWC::DWC_MATCH_STATE_CL_WAITING) {
+        const DWC::MatchState state = mc->state;
+        if (DWC::DWCi_StopMeshMaking() == 1 || state == DWC::DWC_MATCH_STATE_CL_CANCEL_SYN) {
+            OS::Report("DJ: newcomer announced while busy (state %d)\n", state);
+            mc->state = DWC::DWC_MATCH_STATE_CL_WAITING;
+        }
+    }
+    DWC::DWCi_ProcessMatchSynPacket(aid, type, data);
+}
+kmCall(0x800e918c, ProcessSynWhileBusy);
+
+// --- Guest: locking the room for a race while busy (not in the pack this comes from) ------
+// When a race starts, RKNet's main loop asks DWC to suspend matching until it is so for everybody, and the room waits
+// for that (and the other way round after the race). A guest's request is one message to the host, but DWC only sends
+// it while it waits (CL_WAITING). Here guests can be busy connecting to each other for a minute after a newcomer:
+// nobody could start until they were done. It doesn't matter for the request, so send it in between all the same.
+static BOOL RequestSuspendMatchWhileBusy(BOOL suspend) {
+    DWC::MatchControl* mc = DWC::MatchControl::sInstance;
+    if (!Mgr::IsGuest() || mc == nullptr || mc->inMeshMaking == 0) return DWC::DWC_RequestSuspendMatchAsync(suspend);
+    const DWC::MatchState state = mc->state;
+    mc->state = DWC::DWC_MATCH_STATE_CL_WAITING;
+    const BOOL ret = DWC::DWC_RequestSuspendMatchAsync(suspend);
+    mc->state = state;
+    return ret;
+}
+kmCall(0x80657960, RequestSuspendMatchWhileBusy);  // suspend
+kmCall(0x80657980, RequestSuspendMatchWhileBusy);  // resume
 
 // --- Guest: the TELL_ADDR payload --------------------------------------------------------
 // TELL_ADDR tells the host where to gt2Connect back to us, and stock fills it with
