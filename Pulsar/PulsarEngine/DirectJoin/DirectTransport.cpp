@@ -95,7 +95,6 @@ void Mgr::OnControlPacket(u32 srcIp, u16 srcPort, const ControlPacket& packet) {
             const u32 groupId = (mc != nullptr) ? mc->groupId : 0;
             OS::Report("DJ: HELLO from %08x:%d pid=%08x\n", srcIp, srcPort, packet.pid);
             SendControl(srcIp, srcPort, ControlPacket::HELLO_ACK, groupId, srcIp, srcPort);
-            if (stage == STAGE_IN_ROOM) TellRoomAboutNewcomer(srcIp, srcPort);
             break;
         }
         case ControlPacket::HELLO_ACK: {
@@ -121,27 +120,22 @@ void Mgr::OnControlPacket(u32 srcIp, u16 srcPort, const ControlPacket& packet) {
             stageFrames = 0;
             break;
         }
-        case ControlPacket::KEEP_ALIVE: {
-            // Harmless packet received. Its arrival alone refreshes the local router's 
-            // inbound NAT tracking state. We can optionally log or just silently absorb it.
-            // Ensure we only accept them once room session is active:
-            if (stage != STAGE_IN_ROOM) return;
-            break;
-        }
         case ControlPacket::PUNCH:
             break;  // only there to open the sender's router; arriving means it worked
-        case ControlPacket::PEER_PUNCH: {
-            // From our host only: a newcomer is about to connect to everybody in the room, so open our router
-            // for it (its own packets open its router for us)
-            if (mode != MODE_GUEST || srcIp != hostIp || srcPort != hostPort) return;
-            if (stage != STAGE_GUEST_READY && stage != STAGE_IN_ROOM) return;
-            OS::Report("DJ: punching toward newcomer %08x:%d\n", packet.ipA, packet.portA);
-            PunchTo(packet.ipA, packet.portA);
-            break;
-        }
         default:
             break;
     }
+}
+
+// Not in the pack this comes from. Control packets are for players we have no connection to yet: only those reach the tap below. Once two
+// players are connected, GT2 hands whatever comes from the other one to the game as that player's packet, and Pulsar closes the connection
+// of anyone who sends a malformed one (CheckPacket, Network/PacketExpansion.cpp). The first version of the room server client had the host
+// send every guest in the room one when somebody knocked (PEER_PUNCH), so each guest left the room as soon as a third player came. Never
+// send one to a connected player.
+// One can still arrive late (a repeated HELLO, a punch the room server asked for) or from a host with an older build: CheckPacket asks here
+// first, and ignores them.
+bool IsControlPacket(const void* data, u32 size) {
+    return size == sizeof(ControlPacket) && reinterpret_cast<const ControlPacket*>(data)->magic == CONTROL_MAGIC;
 }
 
 // A received serverless match-command frame; parse like DWCi_QR2ClientMsgCallback
@@ -324,29 +318,6 @@ void Mgr::PunchTo(u32 ip, u16 port) {
     SendControl(ip, port, ControlPacket::PUNCH);  // one more against a lost datagram
 }
 
-// A newcomer's HELLO (network thread). Stock DWC has every member connect to every other one: the
-// newcomer connects to the guests already in the room, whose routers would drop that without the
-// GameSpy NAT negotiation Direct Join has no server for. So they punch toward it first.
-void Mgr::TellRoomAboutNewcomer(u32 ip, u16 port) {
-    const u64 now = OS::GetTime();
-    if (ip == lastNewcomerIp && port == lastNewcomerPort && OS::TicksToMilliseconds(now - lastNewcomerTime) < 1000) {
-        return;  // its HELLOs come 3 times a second
-    }
-    lastNewcomerIp = ip;
-    lastNewcomerPort = port;
-    lastNewcomerTime = now;
-    const DWC::MatchControl* mc = DWC::MatchControl::sInstance;
-    if (mc == nullptr) return;
-    const u32 self = static_cast<u32>(mc->profileID);
-    const s32 count = mc->nodeCount < 32 ? mc->nodeCount : 32;
-    for (s32 i = 0; i < count; ++i) {
-        const DWC::NodeInfo& node = mc->nodes[i];
-        if (node.pid == self || node.publicIP == 0 || node.publicPort == 0) continue;
-        if (node.publicIP == ip && node.publicPort == port) continue;  // the newcomer itself
-        SendControl(node.publicIP, node.publicPort, ControlPacket::PEER_PUNCH, 0, ip, port);
-    }
-}
-
 void Mgr::OnTraversalPacket(u32 srcIp, u16 srcPort, const TraversalPacket& packet) {
     if (traversalIp == 0 || srcIp != traversalIp || srcPort != traversalPort) return;  // only our server
     if (packet.version != TRAVERSAL_VERSION || packet.roomKey != Network::HARD_CODED_ROOM_KEY) return;
@@ -396,6 +367,14 @@ static int SendMatchFrameDirect(void* sb, const char* addressString, int port, c
         if (fd >= 0 && ParseDottedIp(addressString, ip)) {
             OS::Report("DJ: match cmd -> %s:%d (%d bytes)\n", addressString, port, len);
             Net::SendToRaw(fd, ip, static_cast<u16>(port), data, static_cast<u32>(len));
+            // Not in the pack this comes from: a joining player's commands go out twice, against a lost datagram. Nobody sends the
+            // host's RESV_OK again, for one: the join then stalled for 20 seconds. The second copy is ignored. Between two guests
+            // (inMeshMaking) it would be answered with "busy", and they try again by themselves.
+            const u8 type = static_cast<const u8*>(data)[8];
+            const DWC::MatchControl* mc = DWC::MatchControl::sInstance;
+            if (type <= DWC::MATCH_COMMAND_TELL_ADDR && mc != nullptr && mc->inMeshMaking == 0) {
+                Net::SendToRaw(fd, ip, static_cast<u16>(port), data, static_cast<u32>(len));
+            }
         } else {
             OS::Report("DJ: match cmd send failed (%s)\n", addressString);
         }

@@ -57,8 +57,11 @@ migration, Pulsar's roomKey validation) is stock code running untouched.
 Not in the pack this comes from: the room server (DirectJoinServer/djserver.py, its address built in:
 DirectJoinEntry.cpp). The host registers its code there; a guest looks the code up,
 and the server tells each the other's public address, so both punch through their routers at
-once and the host needs no open port. In rooms of 3+, the host tells the guests already in
-the room to punch toward each newcomer (PEER_PUNCH). Without a server, nothing changes.
+once and the host needs no open port. Without a server, nothing changes.
+
+Rooms of 3+: the guests also connect to each other, on their own, a few seconds after a newcomer
+is in (DWC's mesh making: DirectMatch.cpp's routing hook). Each one's reservation opens its own
+router for the other's next one. Until then, or if they can't, the host relays between them.
 */
 
 namespace Pulsar {
@@ -95,14 +98,14 @@ enum FailReason {
 static const u16 HOST_PORT_BASE = 51000;  // must stay within DWCi_GT2Startup's 0xC000..0xFFFF window
 static const u16 HOST_PORT_VARIANTS = 8;
 
-// Wire format of the tiny discovery handshake (PPC native byte order = network order)
+// Wire format of the tiny discovery handshake (PPC native byte order = network order).
+// Only ever for players who aren't connected yet: see IsControlPacket.
 struct ControlPacket {
     enum Type {
         HELLO = 1,  // guest->host: "is a direct room here?"
         HELLO_ACK = 2,  // host->guest: host pid + group id + the guest's observed endpoint
-        KEEP_ALIVE = 3, // Keep room alive during long Idle.
-        PUNCH = 4,  // peer->peer, not in the pack this comes from: opens the sender's router for the receiver; ignored on arrival
-        PEER_PUNCH = 5  // host->guest, same: ipA/portA = a newcomer to punch toward
+        // 3 (KEEP_ALIVE) and 5 (PEER_PUNCH) went to connected players in earlier versions: don't reuse them
+        PUNCH = 4  // host->newcomer, not in the pack this comes from: opens the sender's router for the receiver; ignored on arrival
     };
     u32 magic;  // 'PULJ'
     u8 version;
@@ -118,6 +121,10 @@ struct ControlPacket {
 
 static const u32 CONTROL_MAGIC = 0x50554C4A;  // 'PULJ'
 static const u8 CONTROL_VERSION = 2;
+
+// DirectTransport.cpp: true for one that came from a connected player, which is none of the game's packets (Network/PacketExpansion.cpp)
+bool IsControlPacket(const void* data, u32 size);
+
 static const u32 HELLO_INTERVAL_FRAMES = 20;  // ~3/s
 static const u32 HELLO_TIMEOUT_FRAMES = 20 * 60;  // ~20s -> FAIL_HOST_UNREACHABLE
 static const u32 HELLO_ROOM_TIMEOUT_FRAMES = 120 * 60;  // host answered but hasn't opened its room yet
@@ -206,7 +213,6 @@ class Mgr {
     void TraversalHostTick();  // host: (re)register the code; menu, room and race frames
     void TraversalGuestTick();  // guest: look the code up until the host answers; menu frames
     void PunchTo(u32 ip, u16 port);  // a datagram that opens our router for that endpoint
-    void TellRoomAboutNewcomer(u32 ip, u16 port);  // host: PEER_PUNCH to every guest in the room
 
     // DirectMatch.cpp: what the stock ServerBrowser self-lookup callback would have done -
     // insert our own NodeInfo at nodes[0]. advanceMatch runs DWCi_StartMatch afterwards
@@ -270,10 +276,6 @@ class Mgr {
     volatile u16 traversalHostPort;
     u16 pad_traversal;
     volatile u32 traversalAnswerMs;  // OS time in ms of the server's last answer (network thread), 0: none yet this session
-    u32 lastNewcomerIp;  // host: the newcomer last announced to the room (its HELLOs repeat)
-    u16 lastNewcomerPort;
-    u16 pad_newcomer;
-    u64 lastNewcomerTime;
 };
 
 // Called every menu frame from the WFCConnect per-frame hook (Network/CancelConnection.cpp).

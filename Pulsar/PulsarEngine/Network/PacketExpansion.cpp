@@ -1,4 +1,5 @@
 #include <Network/PacketExpansion.hpp>
+#include <DirectJoin/DirectJoin.hpp>
 
 namespace Pulsar {
 namespace Network {
@@ -119,6 +120,8 @@ kmCall(0x8065607c, ProperRecvBuffersClear);
 void CheckPacket(CustomRKNetController* controller, RKNet::RACEPacketHeader& packet, u32 size, u32 sizeUnused, u32 aid) {
     using namespace RKNet;
 
+    if(DirectJoin::IsControlPacket(&packet, size)) return; //a stray one of Direct Join's, not a bad game packet (see there)
+
     const u32 recvCRC = packet.crc32;
     packet.crc32 = 0;
     const u32 calcCRC = OS::CalcCRC32(&packet, size);
@@ -151,7 +154,7 @@ bool DisconnectBadAids() {
 
     int old = OS::DisableInterrupts();
     for(int aid = 0; aid < 12; ++aid) {
-        if(controller->toDisconnectAids >> aid) DWC::CloseConnectionHard(aid);
+        if((controller->toDisconnectAids >> aid) & 1) DWC::CloseConnectionHard(aid); //only that player's, not every lower aid's too
     }
     controller->toDisconnectAids = 0;
     OS::RestoreInterrupts(old);

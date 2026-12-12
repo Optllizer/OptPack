@@ -291,6 +291,12 @@ int DWCi_HandleGT2Error(int gt2Result);  // 800d2e4c
 // Re-arms a timed-out reservation. For a group-id guest (connectGroupId == 1) it clears
 // newNodeInfo and falls back to a ServerBrowser group search, which is serverless-hostile.
 BOOL DWCi_RetryReserving(u32 profileId);  // 800df094
+// Guest: drops the attempt to connect to another guest (inMeshMaking), if one is under way. Returns whether there was one.
+BOOL DWCi_StopMeshMaking(void);  // 800e8138
+// Asks to close (TRUE) or reopen (FALSE) the room to newcomers; call it until DWC_GetSuspendMatch (800d49b4) says so
+BOOL DWC_RequestSuspendMatchAsync(BOOL suspend);  // 800d49b0
+// The 3 steps of announcing a newcomer to the room: 1 host -> everybody, 2 their answers, 3 host -> everybody once all have answered
+void DWCi_ProcessMatchSynPacket(u8 aid, u32 type, void *data);  // 800d96e8
 // GameSpy ServerBrowser entry points hooked/reused by Direct-Join
 int ServerBrowserSendMessageToServerA(void *sb, const char *addressString, int port, const void *data, int len);  // 8011e2ac
 int ServerBrowserLimitUpdateA(void *sb, int async, int disconnectOnComplete, const void *basicFields, int numBasicFields,
