@@ -255,6 +255,11 @@ kmRuntimeUse(0x801ede88);  // SOGetHostID
 static u32 NNSelfAddressForRouting() {
     typedef u32 (*SOGetHostIDFn)(void);
     const SOGetHostIDFn soGetHostID = reinterpret_cast<SOGetHostIDFn>(kmRuntimeAddr(0x801ede88));
+    if (Mgr::IsWorldwide()) {  // a worldwide room: whoever answered our reservation, host or guest (DirectWorldwide.cpp)
+        DWC::MatchControl* wwMc = DWC::MatchControl::sInstance;
+        if (wwMc != nullptr) Mgr::sInstance.WorldwideRoute(*wwMc);
+        return 0x01010101;
+    }
     if (!Mgr::IsGuest()) return soGetHostID();
     Mgr& mgr = Mgr::sInstance;
     DWC::MatchControl* mc = DWC::MatchControl::sInstance;
@@ -278,7 +283,7 @@ kmCall(0x800dba5c, NNSelfAddressForRouting);
 // every 9 and deaf to the room's changes meanwhile. So these count too. The host goes on relaying between them.
 static BOOL StopMeshMakingUnanswered() {
     DWC::MatchControl* mc = DWC::MatchControl::sInstance;
-    if (Mgr::IsGuest() && mc != nullptr && mc->inMeshMaking != 0) {
+    if ((Mgr::IsGuest() || Mgr::IsWorldwide()) && mc != nullptr && mc->inMeshMaking != 0) {  // only a guest tries other guests
         const int count = mc->nodeCount < 32 ? mc->nodeCount : 32;
         for (int i = 0; i < count; ++i) {
             DWC::NodeInfo& node = mc->nodes[i];
@@ -299,7 +304,9 @@ kmCall(0x800d66b4, StopMeshMakingUnanswered);
 // got lost, a newcomer cost this guest its place. The SYN is sent until it arrives, so it ends them as well here.
 static void ProcessSynWhileBusy(u8 aid, u32 type, void* data) {
     DWC::MatchControl* mc = DWC::MatchControl::sInstance;
-    if (Mgr::IsGuest() && type == 1 && mc != nullptr && mc->state != DWC::DWC_MATCH_STATE_CL_WAITING) {
+    // a worldwide room's guest as well (hostState 2 is its host)
+    const bool isGuest = Mgr::IsGuest() || (Mgr::IsWorldwide() && mc != nullptr && mc->hostState != 2);
+    if (isGuest && type == 1 && mc != nullptr && mc->state != DWC::DWC_MATCH_STATE_CL_WAITING) {
         const DWC::MatchState state = mc->state;
         if (DWC::DWCi_StopMeshMaking() == 1 || state == DWC::DWC_MATCH_STATE_CL_CANCEL_SYN) {
             OS::Report("DJ: newcomer announced while busy (state %d)\n", state);
@@ -317,7 +324,7 @@ kmCall(0x800e918c, ProcessSynWhileBusy);
 // nobody could start until they were done. It doesn't matter for the request, so send it in between all the same.
 static BOOL RequestSuspendMatchWhileBusy(BOOL suspend) {
     DWC::MatchControl* mc = DWC::MatchControl::sInstance;
-    if (!Mgr::IsGuest() || mc == nullptr || mc->inMeshMaking == 0) return DWC::DWC_RequestSuspendMatchAsync(suspend);
+    if (!(Mgr::IsGuest() || Mgr::IsWorldwide()) || mc == nullptr || mc->inMeshMaking == 0) return DWC::DWC_RequestSuspendMatchAsync(suspend);
     const DWC::MatchState state = mc->state;
     mc->state = DWC::DWC_MATCH_STATE_CL_WAITING;
     const BOOL ret = DWC::DWC_RequestSuspendMatchAsync(suspend);
@@ -336,6 +343,11 @@ static u32 TellAddrSelfIp() {
     typedef u32 (*SOGetHostIDFn)(void);
     const SOGetHostIDFn soGetHostID = reinterpret_cast<SOGetHostIDFn>(kmRuntimeAddr(0x801ede88));
     const DWC::MatchControl* mc = DWC::MatchControl::sInstance;
+    if (Mgr::IsWorldwide() && mc != nullptr) {  // DirectWorldwide.cpp: the address that console can reach, if not the public one
+        u32 ip = 0;
+        u16 port = 0;
+        if (Mgr::sInstance.WorldwideTellAddress(*mc, ip, port)) return ip;
+    }
     if (Mgr::IsActive() && mc != nullptr && mc->qr2IP != 0) return mc->qr2IP;
     return soGetHostID();
 }
@@ -346,6 +358,11 @@ static u32 TellAddrSelfPort(void* socket) {
     typedef u32 (*Gt2GetLocalPortFn)(void*);
     const Gt2GetLocalPortFn gt2GetLocalPort = reinterpret_cast<Gt2GetLocalPortFn>(kmRuntimeAddr(0x8010acd4));
     const DWC::MatchControl* mc = DWC::MatchControl::sInstance;
+    if (Mgr::IsWorldwide() && mc != nullptr) {
+        u32 ip = 0;
+        u16 port = 0;
+        if (Mgr::sInstance.WorldwideTellAddress(*mc, ip, port)) return port;
+    }
     if (Mgr::IsActive() && mc != nullptr && mc->qr2Port != 0) return mc->qr2Port;
     return gt2GetLocalPort(socket);
 }

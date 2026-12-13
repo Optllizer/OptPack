@@ -36,7 +36,10 @@
 #include <MarioKartWii/UI/Page/Other/RegisterFriend.hpp>
 #include <MarioKartWii/UI/Page/Other/WFCConnect.hpp>
 #include <MarioKartWii/UI/Page/Other/FriendRoom.hpp>
+#include <MarioKartWii/UI/Page/Other/GlobeSearch.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
+#include <Settings/UI/ExpWFCMainPage.hpp>
+#include <PulsarSystem.hpp>
 #include <MarioKartWii/UI/Text/Text.hpp>
 #include <UI/UI.hpp>
 #include <include/c_wchar.h>
@@ -59,12 +62,20 @@ Controller::Controller() {
     onRoleHandler.ptmf = &Controller::OnRoleClick;
     onCodeOkHandler.subject = this;
     onCodeOkHandler.ptmf = &Controller::OnCodeOk;
+    onKindHandler.subject = this;
+    onKindHandler.ptmf = &Controller::OnKindClick;
 }
 
 static UIStep s_step = UISTEP_NONE;
 static u32 s_prepFrames = 0;
 static bool s_pendingEntry = false;  // open the role popup on the next poll
 static bool s_shouldEnterRoom = false;  // WFCConnect::GetNextPage should return the friend room
+static PageId s_enterTarget = PAGE_FRIEND_ROOM_WAITING;  // or the game's search page, for a worldwide race
+static UIStep s_backTrackedStep = UISTEP_NONE;  // the question s_roleBackReleased is about
+static bool s_messageFromWorldwide = false;  // the error box on screen is a worldwide search's: it goes back to the first question
+// One question right after another uses the same popup page: the next one is only set up once the first has left the layer stack (set up
+// from the first one's own click, the popup would never close). 1: the role's question, 2: the worldwide / friend room one
+static u32 s_deferredAsk = 0;
 static u32 s_enterWatchdog = 0;  // frames spent in UISTEP_ENTERING
 static PageId s_pendingLayer = PAGE_NONE;  // pushed once the section's layer stack is settled
 static Page* s_pendingLayerFrom = nullptr;
@@ -106,6 +117,9 @@ void ResetDirectJoinUIState() {
     s_pendingLayerFrames = 0;
     s_sawHostWait = false;
     s_roleBackReleased = false;
+    s_backTrackedStep = UISTEP_NONE;
+    s_messageFromWorldwide = false;
+    s_deferredAsk = 0;
 }
 void RequestDirectJoinEntry() {
     ResetDirectJoinUIState();
@@ -134,6 +148,7 @@ static const wchar_t* GetRoomServerString() {
 }
 
 bool ShouldEnterFriendRoom() { return s_shouldEnterRoom; }
+PageId GetEnterTargetPage() { return s_enterTarget; }
 
 static Section* CurSection() {
     if (SectionMgr::sInstance == nullptr) return nullptr;
@@ -299,6 +314,75 @@ static void AskRole() {
     RequestLayer(Pages::YesNoPopUp::id, CurWFC());
 }
 
+// Not in the pack this comes from: the question before the role's, when worldwide rooms are offered (DirectWorldwide.cpp). Its texts
+// are in the code, as the room code's message
+static wchar_t s_kindQuestion[] = L"Play worldwide, or\nopen a friend room?";
+static wchar_t s_kindWorldwide[] = L"Worldwide";
+static wchar_t s_kindFriendRoom[] = L"Friend Room";
+static wchar_t s_worldwidePrep[] = L"Connecting to the room server...";
+static wchar_t s_worldwideNoServer[] = L"The room server didn't answer.\n\nWorldwide races need it to find\nother players. Try again later.";
+static wchar_t s_worldwideNotFound[] = L"The room server wasn't found.\n\nCheck this console's internet\nconnection, then try again.";
+
+static void AskKind() {
+    Section* section = CurSection();
+    if (section == nullptr) return;
+    Pages::YesNoPopUp* box = section->Get<Pages::YesNoPopUp>();
+    if (box == nullptr) return;
+
+    box->Reset();
+    Text::Info question;
+    question.strings[0] = s_kindQuestion;
+    box->SetMessageBoxMsg(UI::BMG_TEXT, &question);
+    Text::Info worldwide;
+    worldwide.strings[0] = s_kindWorldwide;
+    box->PrepareButton(0, UI::BMG_TEXT, &worldwide, 0, Controller::Get().onKindHandler);
+    Text::Info friendRoom;
+    friendRoom.strings[0] = s_kindFriendRoom;
+    box->PrepareButton(1, UI::BMG_TEXT, &friendRoom, 0, Controller::Get().onKindHandler);
+    box->initialButtonIdx = 0;
+    RequestLayer(Pages::YesNoPopUp::id, CurWFC());
+}
+
+// The first question of Direct Join's menus: worldwide or friend room when worldwide rooms are offered, else the role's
+static void AskFirst() {
+    if (worldwideOffered) {
+        s_step = UISTEP_ASK_KIND;
+        AskKind();
+    } else {
+        s_step = UISTEP_ASK_ROLE;
+        AskRole();
+    }
+}
+
+void Controller::OnKindClick(u32 choice, PushButton& button) {
+    // as OnRoleClick: the popup ends itself on this click, and what comes next is queued until it is gone
+    if (choice == 0) {  // Worldwide
+        Mgr::sInstance.StartWorldwide();
+        s_step = UISTEP_WW_PREP;
+        s_prepFrames = 0;
+        ShowActionLess(s_worldwidePrep);
+    } else {  // Friend Room: the role's question, once this popup is gone (s_deferredAsk)
+        s_step = UISTEP_ASK_ROLE;
+        s_deferredAsk = 1;
+    }
+}
+
+bool IsRoleChoiceUnderKind() {
+    return worldwideOffered && s_step == UISTEP_ASK_ROLE;
+}
+
+// B on the role's question when the worldwide one came before it: back to that one (the connect screen's hook calls this, having seen B
+// pressed anew on the settled popup)
+void RoleChoiceBack() {
+    Section* section = CurSection();
+    if (section == nullptr || !IsRoleChoiceUnderKind()) return;
+    Pages::YesNoPopUp* box = section->Get<Pages::YesNoPopUp>();
+    if (box == nullptr || box->currentState != STATE_ACTIVE || section->GetTopLayerPage() != box || s_pendingLayer != PAGE_NONE || s_deferredAsk != 0) return;
+    box->EndStateAnimated(1, 0.0f);
+    s_step = UISTEP_ASK_KIND;
+    s_deferredAsk = 2;  // asked once the role's popup is gone
+}
+
 void Controller::OnRoleClick(u32 choice, PushButton& button) {
     Mgr& mgr = Mgr::sInstance;
     // The YesNo popup ends itself on this click; both branches queue their page so it is
@@ -362,14 +446,19 @@ static void EnsureNumpadHandler() {
 }
 
 bool IsProtectedStep() {
-    // True if we are on the Host/Join selection OR typing the 12-digit code
-    return s_step == UISTEP_ASK_ROLE || s_step == UISTEP_GUEST_ENTER_CODE;
+    // True if we are on the Host/Join selection OR typing the 12-digit code (or on the worldwide / friend room question)
+    return s_step == UISTEP_ASK_ROLE || s_step == UISTEP_GUEST_ENTER_CODE || s_step == UISTEP_ASK_KIND;
 }
 
 void TrackRoleBack(bool backHeld) {
-    if (s_step != UISTEP_ASK_ROLE) {
+    if (s_step != UISTEP_ASK_ROLE && s_step != UISTEP_ASK_KIND) {
         s_roleBackReleased = false;
+        s_backTrackedStep = UISTEP_NONE;
         return;
+    }
+    if (s_step != s_backTrackedStep) {  // another question than last frame: B must be let go on this one first
+        s_backTrackedStep = s_step;
+        s_roleBackReleased = false;
     }
     if (!backHeld) s_roleBackReleased = true;
 }
@@ -378,7 +467,9 @@ void TrackRoleBack(bool backHeld) {
 // Retro WFC menus (B from there goes to the main menu). Now that leaving a room comes back to this popup, B on it is the way out of
 // Direct Join: the connect screen's own disconnect, as B on the notices. Only on the popup itself, settled and on top
 bool CanLeaveFromRoleChoice() {
-    if (s_step != UISTEP_ASK_ROLE || !s_roleBackReleased || s_pendingLayer != PAGE_NONE) return false;
+    // with worldwide rooms offered: the first question is the way out, and on the role's B goes back to it (IsRoleChoiceUnderKind:
+    // this still says whether B may act there, the connect screen's hook then calls RoleChoiceBack)
+    if ((s_step != UISTEP_ASK_ROLE && s_step != UISTEP_ASK_KIND) || !s_roleBackReleased || s_pendingLayer != PAGE_NONE || s_deferredAsk != 0) return false;
     Section* section = CurSection();
     if (section == nullptr) return false;
     Pages::YesNoPopUp* box = section->Get<Pages::YesNoPopUp>();
@@ -477,6 +568,7 @@ static void EnterFriendRoom() {
     waiting->friendIdx = 0;
 
     Mgr::sInstance.enteredRoom = true;
+    s_enterTarget = PAGE_FRIEND_ROOM_WAITING;
     s_shouldEnterRoom = true;
     s_step = UISTEP_ENTERING;
     s_enterWatchdog = 0;
@@ -487,12 +579,74 @@ static void EnterFriendRoom() {
                wfc->currentState);
 }
 
+// Not in the pack this comes from. Worldwide: the connect screen ends into the game's own page for the mode (Pages::WFCModeSelect, which
+// this pack extends: VS, Battle and Online TT, Settings/UI/ExpWFCMainPage.cpp), set up as the game's online main menu sets it up on the
+// way there (the kind of room). The pack's public rooms are the game's "regional" ones with the pack's own region (Network/Region.cpp).
+// The mode page's click picks the mode and the region as on Retro WFC and goes on to the game's search (Pages::GlobeSearch), which starts
+// the search itself (RKNet::Controller::StartSearchRegion or ...BTRegional): DirectWorldwide.cpp answers it, in the pool of that mode.
+// B on the search comes back to the mode page; B there goes to the game's online main menu, which brings back Direct Join's first question
+static void EnterWorldwide() {
+    Section* section = CurSection();
+    if (section == nullptr) return;
+    RKNet::Controller* controller = RKNet::Controller::sInstance;
+    Pages::WFCConnect* wfc = section->Get<Pages::WFCConnect>();
+    Pages::GlobeSearch* search = section->Get<Pages::GlobeSearch>();
+    bool ok = controller != nullptr && wfc != nullptr && search != nullptr && System::sInstance != nullptr;
+    if (ok) {
+        for (u32 guard = 0; guard < 10; ++guard) {
+            if (section->GetTopLayerPage() == static_cast<Page*>(wfc) || section->layerCount == 0) break;
+            section->RemovePageLayers(section->layerCount - 1);
+        }
+        ok = section->GetTopLayerPage() == static_cast<Page*>(wfc);
+    }
+    if (!ok) {
+        OS::Report("DJ: cannot start the worldwide search (controller=%d wfc=%d search=%d)\n", controller != nullptr, wfc != nullptr,
+                   search != nullptr);
+        if (s_actionLessBox != nullptr) s_actionLessBox->EndStateAnimated(0, 0.0f);
+        ShowMessage(UI::BMG_DJ_COULDNT_OPEN);
+        s_messageFromWorldwide = true;
+        s_step = UISTEP_MESSAGE;
+        return;
+    }
+    s_statusBox = nullptr;
+    s_sawStatusActive = false;
+    s_pendingLayer = PAGE_NONE;
+    s_pendingLayerFrom = nullptr;
+    SetWaitBoxes(section, false, false);
+
+    search->searchType = 1;  // "regional": the pack's own public rooms (and what shows the mode page's Online TT button)
+    controller->connectionState = RKNet::CONNECTIONSTATE_IDLE;
+
+    Mgr::sInstance.enteredRoom = true;
+    s_enterTarget = PAGE_WFC_MODE_SELECT;
+    s_shouldEnterRoom = true;
+    s_step = UISTEP_ENTERING;
+    s_enterWatchdog = 0;
+    wfc->status = Pages::WFCConnect::STATUS_SUCCESS;
+    wfc->EndStateAnimated(0, 0.0f);
+    OS::Report("DJ: worldwide: to the mode page (connState=%d)\n", controller->connectionState);
+}
+
 static void PollUI() {
     Section* section = CurSection();
     if (section == nullptr) return;
     Pages::WFCConnect* wfc = section->Get<Pages::WFCConnect>();
     if (StatusBoxActive()) s_sawStatusActive = true;
     UpdateWaitBoxes(section);
+
+    if (s_deferredAsk != 0) {  // the next question, once the popup of the one before it has left the layer stack
+        const Page* box = section->Get<Pages::YesNoPopUp>();
+        bool inStack = false;
+        for (u32 i = 0; i < section->layerCount && i < maxLayers; ++i) {
+            if (LayerAt(section, i) == box) inStack = true;
+        }
+        if (!inStack) {
+            const u32 ask = s_deferredAsk;
+            s_deferredAsk = 0;
+            if (ask == 1) AskRole();
+            else AskKind();
+        }
+    }
 
     if (s_pendingLayer != PAGE_NONE) {
         ++s_pendingLayerFrames;
@@ -521,8 +675,7 @@ static void PollUI() {
             s_pendingEntry = false;
             if (s_roleChoiceReturn) {  // back from a room: the notices were seen when going online
                 s_roleChoiceReturn = false;
-                s_step = UISTEP_ASK_ROLE;
-                AskRole();
+                AskFirst();
             } else {
                 s_step = UISTEP_DISCLAIMER_1;
                 ShowMessage(UI::BMG_DJ_DISCLAIMER_1);
@@ -544,9 +697,21 @@ static void PollUI() {
         }
         // When Box 2 is dismissed, move to the Host/Join role selection
         case UISTEP_DISCLAIMER_2: {
-            if (StatusBoxDismissed()) {
-                s_step = UISTEP_ASK_ROLE;
-                AskRole();
+            if (StatusBoxDismissed()) AskFirst();
+            break;
+        }
+        case UISTEP_WW_PREP: {
+            ++s_prepFrames;
+            if (mgr.stage == STAGE_WW_READY) {
+                if (s_actionLessBox != nullptr) s_actionLessBox->EndStateAnimated(0, 0.0f);
+                EnterWorldwide();
+            } else if (mgr.stage == STAGE_FAILED || s_prepFrames > 40 * 60) {
+                if (s_actionLessBox != nullptr) s_actionLessBox->EndStateAnimated(0, 0.0f);
+                if (mgr.stage == STAGE_FAILED && mgr.failReason == FAIL_SERVER_NOT_FOUND) ShowMessage(s_worldwideNotFound);
+                else if (mgr.stage == STAGE_FAILED && mgr.failReason != FAIL_NO_SERVER) ShowMessage(UI::BMG_DJ_HOST_FAILED);
+                else ShowMessage(s_worldwideNoServer);
+                s_messageFromWorldwide = true;
+                s_step = UISTEP_MESSAGE;
             }
             break;
         }
@@ -663,8 +828,14 @@ static void PollUI() {
                 
                 // 2. Safely return to the Host/Join prompt. 
                 // The user can try again, or safely press 'B' to fully disconnect from WFC.
-                s_step = UISTEP_ASK_ROLE;
-                AskRole();
+                // (a worldwide search's failure: back to the question it was picked on)
+                if (s_messageFromWorldwide) {
+                    s_messageFromWorldwide = false;
+                    AskFirst();
+                } else {
+                    s_step = UISTEP_ASK_ROLE;
+                    AskRole();
+                }
             }
             break;
         }

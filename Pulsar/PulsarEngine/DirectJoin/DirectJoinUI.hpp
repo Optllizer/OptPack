@@ -46,6 +46,10 @@ The user-facing flow, all layered over the stock connect screen:
 All text is dynamic wchar via BMG_TEXT; no BMG assets are added.
 In this pack: leaving the room (host or guest) comes back to "Create a room, or join a friend's room?" with a fresh network session, and
 B on that popup goes back to the main menu.
+With worldwide rooms offered (DirectWorldwide.cpp), a question comes first: "Worldwide" or "Friend Room".
+  WORLDWIDE: "Connecting to the room server..." -> the game's mode page (VS, Battle, Online TT), its search (the globe), then its rooms
+  FRIEND ROOM: the question above; B on it comes back to this one, and B on this one goes back to the main menu
+Leaving a worldwide search or room comes back to this question as well.
 */
 enum UIStep {
     UISTEP_NONE,
@@ -57,7 +61,9 @@ enum UIStep {
     UISTEP_GUEST_ENTER_CODE,  // numpad open
     UISTEP_GUEST_SEARCH,  // HELLOing the host
     UISTEP_ENTERING,  // friend-room entry triggered
-    UISTEP_MESSAGE  // terminal error box; dismissing returns to the role choice
+    UISTEP_MESSAGE,  // terminal error box; dismissing returns to the role choice
+    UISTEP_ASK_KIND,  // "Worldwide" or "Friend Room"
+    UISTEP_WW_PREP  // worldwide: bring-up, then the room server's first answer
 };
 
 // Off-section object that only exists to host the popup PTMF handlers (a PTMF call is
@@ -71,9 +77,11 @@ class Controller : public Page {
 
     void OnRoleClick(u32 choice, PushButton& button);
     void OnCodeOk(PushButton& button, u32 hudSlotId);
+    void OnKindClick(u32 choice, PushButton& button);
 
     PtmfHolder_2A<Controller, void, u32, PushButton&> onRoleHandler;
     PtmfHolder_2A<Controller, void, PushButton&, u32> onCodeOkHandler;
+    PtmfHolder_2A<Controller, void, u32, PushButton&> onKindHandler;
 };
 
 // Set from the login gate; the role popup opens on the next UI poll.
@@ -88,6 +96,8 @@ void ResetDirectJoinUIState();
 // True once the flow wants WFCConnect to replace into the friend room (read by the
 // WFCConnect::GetNextPage override).
 bool ShouldEnterFriendRoom();
+// The page it goes to then: the friend room, or the game's search for a worldwide race
+PageId GetEnterTargetPage();
 
 bool IsProtectedStep();
 bool IsUIActive();
@@ -102,6 +112,13 @@ void DisarmRoleChoiceReturn();
 // gets each frame's B (any controller), before the UI poll
 void TrackRoleBack(bool backHeld);
 bool CanLeaveFromRoleChoice();
+// DirectJoinEntry.cpp: the game's Retro WFC menus came up while Direct Join is picked (a worldwide search or room was left): back to
+// Direct Join's first question, with a fresh network session
+void LeaveToFirstQuestion();
+
+// B was pressed on the role popup while it has a question before it (worldwide rooms offered): back to that question
+void RoleChoiceBack();
+bool IsRoleChoiceUnderKind();
 
 }  // namespace DirectJoin
 }  // namespace Pulsar

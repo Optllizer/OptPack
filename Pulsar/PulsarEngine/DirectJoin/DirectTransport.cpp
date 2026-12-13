@@ -69,7 +69,7 @@ static s32 GetRawSocketFd() {
     return static_cast<s32>(s->socket);
 }
 
-void Mgr::SendControl(u32 ip, u16 port, u8 type, u32 groupId, u32 ipA, u16 portA) {
+void Mgr::SendControl(u32 ip, u16 port, u8 type, u32 groupId, u32 ipA, u16 portA, u16 flags) {
     const s32 fd = GetRawSocketFd();
     if (fd < 0) return;
     ControlPacket packet;
@@ -77,6 +77,7 @@ void Mgr::SendControl(u32 ip, u16 port, u8 type, u32 groupId, u32 ipA, u16 portA
     packet.magic = CONTROL_MAGIC;
     packet.version = CONTROL_VERSION;
     packet.type = type;
+    packet.flags = flags;
     packet.roomKey = Network::HARD_CODED_ROOM_KEY;
     packet.pid = GetSavedProfileId();
     packet.groupId = groupId;
@@ -85,12 +86,55 @@ void Mgr::SendControl(u32 ip, u16 port, u8 type, u32 groupId, u32 ipA, u16 portA
     Net::SendToRaw(fd, ip, port, &packet, sizeof(packet));
 }
 
+// An address of the internet: not one of a home network, nor one a provider shares between its customers
+static bool IsPublicAddress(u32 ip) {
+    const u32 a = ip >> 24;
+    if (a == 0 || a == 10 || a == 127 || a >= 224) return false;
+    if ((ip & 0xFFF00000) == 0xAC100000) return false;  // 172.16.0.0/12
+    if ((ip & 0xFFFF0000) == 0xC0A80000) return false;  // 192.168.0.0/16
+    if ((ip & 0xFFC00000) == 0x64400000) return false;  // 100.64.0.0/10
+    if ((ip & 0xFFFF0000) == 0xA9FE0000) return false;  // 169.254.0.0/16
+    return true;
+}
+
+// Not in the pack this comes from, where a guest took the first HELLO_ACK from any address for the host's: whoever sent one in time was
+// the room's host for that guest. The host's answer comes from where a HELLO for it went:
+//  - the address the typed code stands for, or the one the room server gave for that code (its answers are only taken from the server's
+//    own address, OnTraversalPacket);
+//  - for a host in our own home, an address of our own network: its LAN beacon's, or any on our subnet (a router that sends a packet for
+//    its own public address back inside lets the host answer from its home address; two Dolphins on one PC answer from the PC's).
+// The last only while the host can be here at all (HostMayBeHome). Otherwise somebody on a shared network (a dormitory, a hotel) could
+// play the host of any code typed there.
+bool Mgr::IsHostAddress(u32 ip) const {
+    if (ip == 0 || codeIp == 0) return false;
+    if (ip == codeIp) return true;
+    const u32 serverSaid = traversalHostIp;
+    if (serverSaid != 0 && ip == serverSaid) return true;
+    if (!HostMayBeHome()) return false;
+    if (hostLanIp != 0 && ip == hostLanIp) return true;
+    return lanIp != 0 && (ip & 0xFFFFFF00) == (lanIp & 0xFFFFFF00);
+}
+
+// The host can be on our own network when its code stands for our own public address, or the room server sees it there (a host whose
+// router told it another address than the internet sees); when the code stands for no public address (a host that never found its own:
+// such a code only works at home); or when we don't know our own public address (no internet: a home game is all there can be).
+bool Mgr::HostMayBeHome() const {
+    const u32 own = discoveredIp;
+    if (own == 0 || !IsPublicAddress(codeIp)) return true;
+    return codeIp == own || traversalHostIp == own;
+}
+
 void Mgr::OnControlPacket(u32 srcIp, u16 srcPort, const ControlPacket& packet) {
     if (packet.magic != CONTROL_MAGIC || packet.version != CONTROL_VERSION) return;
     if (packet.roomKey != Network::HARD_CODED_ROOM_KEY) return;  // wrong build, ignore
 
     switch (packet.type) {
         case ControlPacket::HELLO: {
+            if (mode == MODE_WORLDWIDE) {  // DirectWorldwide.cpp
+                OnWorldwideHello(srcIp, srcPort, packet);
+                return;
+            }
+            if ((packet.flags & CONTROL_FLAG_WORLDWIDE) != 0) return;  // somebody looking for a worldwide room: not this friend room
             if (mode != MODE_HOST || (stage != STAGE_HOST_READY && stage != STAGE_IN_ROOM)) return;
             const DWC::MatchControl* mc = DWC::MatchControl::sInstance;
             const u32 groupId = (mc != nullptr) ? mc->groupId : 0;
@@ -99,7 +143,19 @@ void Mgr::OnControlPacket(u32 srcIp, u16 srcPort, const ControlPacket& packet) {
             break;
         }
         case ControlPacket::HELLO_ACK: {
+            if (mode == MODE_WORLDWIDE) {  // DirectWorldwide.cpp
+                OnWorldwideHelloAck(srcIp, srcPort, packet);
+                return;
+            }
             if (mode != MODE_GUEST || stage != STAGE_HELLO) return;
+            if (!helloSent || !IsHostAddress(srcIp)) {  // nobody we asked: see IsHostAddress
+                static u32 reported = 0;
+                if (reported < 8) {
+                    ++reported;
+                    OS::Report("DJ: HELLO_ACK from %08x:%d ignored: the host isn't there\n", srcIp, srcPort);
+                }
+                return;
+            }
             if (!hostSeen) {
                 OS::Report("DJ: HELLO_ACK host=%08x:%d pid=%08x group=%08x us=%08x:%d\n", srcIp, srcPort, packet.pid,
                            packet.groupId, packet.ipA, packet.portA);
@@ -193,6 +249,13 @@ static int UnrecognizedTap(GT2::Socket* socket, u32 ip, u16 port, u8* message, i
         const ControlPacket* packet = reinterpret_cast<const ControlPacket*>(message);
         if (packet->magic == CONTROL_MAGIC) {
             self.OnControlPacket(ip, port, *packet);
+            return 1;
+        }
+    }
+    if (len == static_cast<int>(sizeof(WorldwidePacket))) {
+        const WorldwidePacket* packet = reinterpret_cast<const WorldwidePacket*>(message);
+        if (packet->magic == WORLDWIDE_MAGIC) {
+            self.OnWorldwidePacket(ip, port, *packet);  // the room server's, about worldwide rooms (DirectWorldwide.cpp)
             return 1;
         }
     }
@@ -293,6 +356,14 @@ void Mgr::SendTraversal(u8 type) {
     packet.pid = GetSavedProfileId();
     packet.codeHi = static_cast<u32>(joinCode >> 32);
     packet.codeLo = static_cast<u32>(joinCode);
+    // Not in the pack's first room server: what the server knows our room by. Our profile id was all it asked for, which every player
+    // we meet can read from our packets: with it, anybody could have the server send our guests to them instead. A server from before
+    // the token ignores the two fields
+    if (type == TraversalPacket::REGISTER || type == TraversalPacket::UNREGISTER) {
+        const u32 token = ServerToken();
+        packet.tokenHi = static_cast<u16>(token >> 16);
+        packet.tokenLo = static_cast<u16>(token);
+    }
     // For a server on our own network (see TraversalPacket::ip). The discovery's address, and the game port as
     // the public one: UPnP mapped it so, and most routers keep the port when they don't have to change it.
     packet.ip = discoveredIp;
@@ -305,10 +376,15 @@ static bool IsDue(u64 last, u32 intervalMs) {
     return last == 0 || OS::TicksToMilliseconds(OS::GetTime() - last) >= intervalMs;
 }
 
+// While the server says the code's room is somebody else's, we keep asking, at the keep-alive's pace: it is ours as soon as the other
+// one is gone. That can be our own room of a moment ago: a game started again has a new token, and the server keeps the old one's room
+// for 25 s after its last sign. (Before the token the first such answer ended it for the session; then the profile id was all the server
+// asked for, so a game started again was never refused.)
 void Mgr::TraversalHostTick() {
-    if (mode != MODE_HOST || traversalIp == 0 || traversalTaken || joinCode == 0) return;
+    if (mode != MODE_HOST || traversalIp == 0 || joinCode == 0) return;
     if (stage != STAGE_HOST_READY && stage != STAGE_IN_ROOM) return;
-    if (!IsDue(traversalLastSend, traversalRegistered ? TRAVERSAL_KEEPALIVE_MS : TRAVERSAL_RETRY_MS)) return;
+    const bool answered = traversalRegistered || traversalTaken;
+    if (!IsDue(traversalLastSend, answered ? TRAVERSAL_KEEPALIVE_MS : TRAVERSAL_RETRY_MS)) return;
     SendTraversal(TraversalPacket::REGISTER);
 }
 
@@ -340,11 +416,13 @@ void Mgr::OnTraversalPacket(u32 srcIp, u16 srcPort, const TraversalPacket& packe
                 OS::Report("DJ: room server has the room (guests are told %08x:%d)\n", packet.ip, packet.port);
             }
             traversalRegistered = true;
+            traversalTaken = false;
             break;
         case TraversalPacket::REGISTER_TAKEN:
             if (mode != MODE_HOST) return;
-            OS::Report("DJ: room server: the code is another host's (pid %08x), going without it\n", packet.pid);
+            if (!traversalTaken) OS::Report("DJ: room server: the code's room is somebody else's right now, asking again every 10 s\n");
             traversalTaken = true;
+            traversalRegistered = false;
             break;
         case TraversalPacket::PUNCH_REQUEST:
             if (mode != MODE_HOST || (stage != STAGE_HOST_READY && stage != STAGE_IN_ROOM)) return;
@@ -373,7 +451,12 @@ static int SendMatchFrameDirect(void* sb, const char* addressString, int port, c
         u32 ip = 0;
         const s32 fd = GetRawSocketFd();
         if (fd >= 0 && ParseDottedIp(addressString, ip)) {
-            OS::Report("DJ: match cmd -> %s:%d (%d bytes)\n", addressString, port, len);
+            if (Mgr::IsWorldwide()) {  // a console of our own home is reached at its home-network address (DirectWorldwide.cpp)
+                u16 homePort = static_cast<u16>(port);
+                Mgr::sInstance.WorldwideHomeAddress(ip, homePort);
+                port = homePort;
+            }
+            OS::Report("DJ: match cmd -> %08x:%d (%d bytes)\n", ip, port, len);
             Net::SendToRaw(fd, ip, static_cast<u16>(port), data, static_cast<u32>(len));
             // Not in the pack this comes from: a joining player's commands go out twice, against a lost datagram. Nobody sends the
             // host's RESV_OK again, for one: the join then stalled for 20 seconds. The second copy is ignored. Between two guests

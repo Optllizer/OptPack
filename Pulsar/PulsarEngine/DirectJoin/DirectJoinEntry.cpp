@@ -168,9 +168,10 @@ static PageId WFCConnectGetNextPage(const Pages::WFCConnect* page) {
     OS::Report("DJ-DBG: [WFCConnectGetNextPage] ShouldEnter=%d, VanillaNext=0x%x\n", shouldEnter, vanillaNext);
     
     if (shouldEnter) {
+        const PageId target = GetEnterTargetPage();  // the friend room, or the game's search for a worldwide race
         // Clear immediately so any future return to WFCConnect routes to vanilla menu
         ResetDirectJoinUIState();
-        return PAGE_FRIEND_ROOM_WAITING;
+        return target;
     }
     return vanillaNext;
 }
@@ -281,6 +282,25 @@ static void ArmReturnAfterSessionEnd() {
     params->localPlayerCount = params->localPlayerCount > 1 ? 2 : 1;
 }
 
+// Not in the pack this comes from. The game's Retro WFC menus (its online main menu and the VS / Battle choice after it) are of no use
+// in Direct Join; the game goes to them when its search for a worldwide race is left with B, or a worldwide room in other ways. Their
+// pages call this when they come up with Direct Join picked (Settings/UI/ExpWFCMainPage.cpp): back to Direct Join's first question, the
+// way a left friend room goes back to it (ReturnToRoleChoice above)
+void LeaveToFirstQuestion() {
+    OS::Report("DJ: the game's online menu came up, back to Direct Join's first question\n");
+    SectionMgr* sectionMgr = SectionMgr::sInstance;
+    Pages::DisconnectMgr* disconnectMgr = sectionMgr->curSection->Get<Pages::DisconnectMgr>();
+    if (disconnectMgr != nullptr) disconnectMgr->status = 1;
+    if (Mgr::IsActive()) {
+        Mgr::sInstance.CleanupOnExit();
+    } else if (RKNet::Controller::sInstance != nullptr) {
+        RKNet::Controller::sInstance->ScheduleShutdown();
+    }
+    ArmReturnAfterSessionEnd();
+    sectionMgr->SetNextSection(RoleChoiceSection(), 0);
+    sectionMgr->RequestSceneChange(0, 0xFF);
+}
+
 static void DisconnectErrorOnClick(Pages::DisconnectError* page, u32 hudSlotId) {
     SectionMgr* sectionMgr = SectionMgr::sInstance;
     const u32 errorType = page->errorType;
@@ -306,6 +326,7 @@ static bool IsDirectJoinRaceQuit(SectionId target) {
     const Racedata* racedata = Racedata::sInstance;
     if (racedata == nullptr) return false;
     const GameMode mode = racedata->menusScenario.settings.gamemode;
+    if (mode == MODE_PUBLIC_VS || mode == MODE_PUBLIC_BATTLE) return true;  // a worldwide room's (DirectWorldwide.cpp)
     return mode >= MODE_PRIVATE_VS && mode <= MODE_PRIVATE_BATTLE;  // a friend room's race or battle, as the online pause's
 }
 
@@ -370,7 +391,9 @@ static void WFCConnectAfterControlUpdate(Pages::WFCConnect *page) {
     // 1. Snapshot the UI state before PollUI advances any animations. B on the role popup isn't erased once it may leave Direct Join
     // (DirectJoinUI.cpp's CanLeaveFromRoleChoice): it takes the disconnect below, as on the notices
     bool isDjActive = IsUIActive();
-    bool isProtected = IsProtectedStep() && !CanLeaveFromRoleChoice();
+    const bool canLeave = CanLeaveFromRoleChoice();
+    const bool isRoleUnderKind = IsRoleChoiceUnderKind();
+    bool isProtected = IsProtectedStep() && !canLeave;
 
     DirectJoinPump();
     DirectJoinUIPoll();
@@ -389,6 +412,13 @@ static void WFCConnectAfterControlUpdate(Pages::WFCConnect *page) {
             
             // Only intercept the button if DirectJoin menus are on screen
             if (isDjActive) {
+                // Not in the pack this comes from: B on the role's question, when the worldwide / friend room one came before it,
+                // goes back to that one
+                if (isRoleUnderKind) {
+                    if (canLeave) RoleChoiceBack();
+                    state.buttonActions &= ~0x2;
+                    break;
+                }
                 // 2. Protected Screens (Numpad & Ask Role)
                 if (isProtected) {
                     // Erase 'B' so it doesn't trigger the vanilla disconnect.

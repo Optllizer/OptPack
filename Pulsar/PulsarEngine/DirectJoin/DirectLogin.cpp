@@ -67,6 +67,44 @@ u32 Mgr::GetSavedProfileId() {
     return static_cast<u32>(license->dwcAccUserData.gsProfileId);
 }
 
+// Not in the pack this comes from. The number the room server knows this game by (DirectJoinServer/djserver.py, "Whose room is it"). Our
+// profile id can't be that: everybody we play with reads it from our packets, and the server took any packet that carried it for ours.
+// The token goes to the room server and nowhere else. It is made once and kept until the game is closed, so that a room opened again
+// after leaving one is still ours there. It is made of what nobody else knows: the clock's ticks now and at earlier moments the player
+// chose (StirServerToken), DWC's random numbers (which start from this console's network card's number and the clock), and the
+// license's saved account numbers.
+static u32 s_serverToken = 0;
+static u32 s_tokenSalt = 0;
+
+static u32 Mix(u32 h) {  // MurmurHash3's last step: every bit that goes in changes every bit that comes out
+    h ^= h >> 16;
+    h *= 0x85EBCA6B;
+    h ^= h >> 13;
+    h *= 0xC2B2AE35;
+    h ^= h >> 16;
+    return h;
+}
+
+void Mgr::StirServerToken() {
+    s_tokenSalt = Mix(s_tokenSalt ^ static_cast<u32>(OS::GetTime()));
+}
+
+u32 Mgr::ServerToken() {
+    if (s_serverToken == 0) {
+        const u64 time = OS::GetTime();
+        u32 h = Mix(s_tokenSalt ^ static_cast<u32>(time));
+        h = Mix(h ^ static_cast<u32>(time >> 32));
+        h = Mix(h ^ DWC::DWCi_GetMathRand32(0xFFFFFFFF));
+        const RKSYS::LicenseMgr* license = GetCurrentLicense();
+        if (license != nullptr) {
+            const u32* words = reinterpret_cast<const u32*>(&license->dwcAccUserData);
+            for (u32 i = 0; i < sizeof(DWC::AccUserData) / sizeof(u32); ++i) h = Mix(h ^ words[i]);
+        }
+        s_serverToken = h != 0 ? h : 1;
+    }
+    return s_serverToken;
+}
+
 /*
 Brings DWC online with NO server. By the time this runs, ConnectToWFC has already done its
 local init (SOStartup, InitFriendsMatch, recv buffers, callbacks) on the net thread, so
