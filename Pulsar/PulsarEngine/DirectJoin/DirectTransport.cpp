@@ -27,6 +27,7 @@
  */
  
 #include <DirectJoin/DirectJoin.hpp>
+#include <DirectJoin/DirectSecurity.hpp>
 #include <DirectJoin/Net/IOSSocket.hpp>
 #include <Network/RoomKey.hpp>
 #include <runtimeWrite.hpp>
@@ -146,6 +147,13 @@ static bool HandleMatchFrame(u32 srcIp, u16 srcPort, const u8* msg, int len) {
     const u8 type = msg[8];
     const u8 sizeAppended = msg[9];
     if (len != 0x14 + sizeAppended) return true;
+    // Not in the pack this comes from: no more data than the game's own buffers for a match command hold (DirectSecurity.hpp).
+    // Anybody can send a datagram here, and the game's code behind this never saw a longer one: its two ways in stop at 0x80
+    // (one by Retro WFC's payload, the other by the hook in DirectSecurity.cpp).
+    if (sizeAppended > Security::maxMatchCommandData) {
+        OS::Report("DJ: dropped match cmd 0x%02x from %08x:%d (%d bytes of data)\n", type, srcIp, srcPort, sizeAppended);
+        return true;
+    }
     const u32 pid = static_cast<u32>(msg[16]) | static_cast<u32>(msg[17]) << 8 | static_cast<u32>(msg[18]) << 16 |
                     static_cast<u32>(msg[19]) << 24;
     // Same gate as the stock receive callbacks.

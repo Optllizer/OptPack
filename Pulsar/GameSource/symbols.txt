@@ -1607,6 +1607,7 @@ Append__Q25RKNet12PacketHolder<v>FPCvUi = 0x8065a38c
 sInstance__Q25RKNet13SELECTHandler = 0x809c2100
 
 #ROOM
+sInstance__Q25RKNet11ROOMHandler = 0x809c20e0
 SetAllToSendPackets__Q25RKNet11ROOMHandlerFQ25RKNet10ROOMPacket = 0x8065ae70
 
 #RH1

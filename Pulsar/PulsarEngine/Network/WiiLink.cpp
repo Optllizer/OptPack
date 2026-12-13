@@ -45,6 +45,32 @@ static void RestorePatchedCode()
     OS::RestoreInterrupts(level);
 }
 
+//Notes what is at [address, address + size) before the payload changes it: the game's code and data, in MEM1. A patch of the payload itself
+//needs no undoing: the block is cleared for the next download
+static void NoteBytes(const u8 *block, u32 address, u32 size)
+{
+    if (address < 0x80000000 || address >= 0x81800000 || size == 0 || size > 0x1000 || address + size > 0x81800000)
+    {
+        return;
+    }
+    if (address + size > u32(block) && address < u32(block) + PAYLOAD_BLOCK_SIZE)
+    {
+        return;
+    }
+    if (s_savedPatchCount >= s_maxSavedPatches || s_savedByteCount + size > s_maxSavedBytes)
+    {
+        OS::Report("[Pulsar] RWFC payload: no room to note the patch at %08x (%u bytes)\n", address, size);
+        return;
+    }
+
+    SavedPatch &saved = s_savedPatches[s_savedPatchCount++];
+    saved.address = address;
+    saved.size = size;
+    saved.offset = s_savedByteCount;
+    memcpy(&s_savedBytes[s_savedByteCount], reinterpret_cast<const void *>(address), size);
+    s_savedByteCount += size;
+}
+
 static void SavePatchedCode(const u8 *block)
 {
     const wwfc_payload *payload = reinterpret_cast<const wwfc_payload *>(block);
@@ -55,50 +81,33 @@ static void SavePatchedCode(const u8 *block)
         return;
     }
 
+    //What each kind writes, as the payload's own Patch::ApplyPatch does it (wfc-patcher-wii, payload/wwfcPatch.cpp)
     const wwfc_patch *end = reinterpret_cast<const wwfc_patch *>(block + listEnd);
     for (const wwfc_patch *patch = reinterpret_cast<const wwfc_patch *>(block + listStart); patch + 1 <= end; patch++)
     {
-        u32 size;
         switch (patch->type)
         {
         case WWFC_PATCH_TYPE_WRITE:
-            size = patch->arg1;
+            NoteBytes(block, patch->address, patch->arg1);
             break;
         case WWFC_PATCH_TYPE_BRANCH:
-        case WWFC_PATCH_TYPE_BRANCH_HOOK:
         case WWFC_PATCH_TYPE_CALL:
-            size = 4;
+        case WWFC_PATCH_TYPE_WRITE_POINTER: //the friend room pages' vtable slots of its "Open Host" feature
+            NoteBytes(block, patch->address, 4);
+            break;
+        case WWFC_PATCH_TYPE_BRANCH_HOOK: //and the branch back at arg1, in the game when its top bit is set (else in the payload)
+            NoteBytes(block, patch->address, 4);
+            NoteBytes(block, (patch->arg1 & 0x80000000) != 0 ? patch->arg1 : u32(block) + patch->arg1, 4);
             break;
         case WWFC_PATCH_TYPE_BRANCH_CTR:
         case WWFC_PATCH_TYPE_BRANCH_CTR_LINK:
-            size = 16;
+            NoteBytes(block, patch->address, 16);
             break;
-        default:
-            continue;
+        default: //a kind added to the payload after this was written (the server updates it): the most the known kinds write at one place
+            OS::Report("[Pulsar] RWFC payload: unknown patch kind %u at %08x, 16 bytes noted\n", patch->type, patch->address);
+            NoteBytes(block, patch->address, 16);
+            break;
         }
-
-        //The game's code and data, in MEM1. A patch of the payload itself needs no undoing: the block is cleared for the next download
-        const u32 address = patch->address;
-        if (address < 0x80000000 || address >= 0x81800000 || size == 0 || size > 0x1000 || address + size > 0x81800000)
-        {
-            continue;
-        }
-        if (address + size > u32(block) && address < u32(block) + PAYLOAD_BLOCK_SIZE)
-        {
-            continue;
-        }
-        if (s_savedPatchCount >= s_maxSavedPatches || s_savedByteCount + size > s_maxSavedBytes)
-        {
-            OS::Report("[Pulsar] RWFC payload: no room to note the patch at %08x (%u bytes)\n", address, size);
-            continue;
-        }
-
-        SavedPatch &saved = s_savedPatches[s_savedPatchCount++];
-        saved.address = address;
-        saved.size = size;
-        saved.offset = s_savedByteCount;
-        memcpy(&s_savedBytes[s_savedByteCount], reinterpret_cast<const void *>(address), size);
-        s_savedByteCount += size;
     }
 }
 
