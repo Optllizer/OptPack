@@ -1,5 +1,6 @@
 #include <Network/PacketExpansion.hpp>
 #include <DirectJoin/DirectJoin.hpp>
+#include <DirectJoin/DirectSecurity.hpp>
 
 namespace Pulsar {
 namespace Network {
@@ -117,10 +118,25 @@ void ProperRecvBuffersClear() {
 kmCall(0x8065607c, ProperRecvBuffersClear);
 
 
+//A packet Direct Join's checks turn down (DirectJoin/DirectSecurity.hpp) is not processed. The room's host also closes the connection
+//of the player it came from, as Retro WFC's payload has it; a guest only ignores the packet, its host decides who stays
+static void RejectPacket(CustomRKNetController* controller, u32 aid, const char* what) {
+    DirectJoin::Security::ReportBadPacket(aid, what);
+    const RKNet::ControllerSub& sub = controller->subs[controller->currentSub];
+    if(sub.localAid == sub.hostAid) controller->toDisconnectAids |= 1 << aid;
+}
+
 void CheckPacket(CustomRKNetController* controller, RKNet::RACEPacketHeader& packet, u32 size, u32 sizeUnused, u32 aid) {
     using namespace RKNet;
 
     if(DirectJoin::IsControlPacket(&packet, size)) return; //a stray one of Direct Join's, not a bad game packet (see there)
+
+    //Direct Join has no server whose payload checks what the other players send: DirectJoin/DirectSecurity.hpp does it there
+    const bool isGuarded = DirectJoin::Mgr::IsActive();
+    if(isGuarded && size < sizeof(RACEPacketHeader)) { //not even a whole header
+        RejectPacket(controller, aid, "too short");
+        return;
+    }
 
     const u32 recvCRC = packet.crc32;
     packet.crc32 = 0;
@@ -142,6 +158,10 @@ void CheckPacket(CustomRKNetController* controller, RKNet::RACEPacketHeader& pac
                 if(curHolder->bufferSize < curSize) disconnect = true;
             }
         }
+    }
+    if(!disconnect && isGuarded && !DirectJoin::Security::IsRacePacketValid(packet, size, aid)) {
+        RejectPacket(controller, aid, "not what the game sends");
+        return;
     }
     if(disconnect) controller->toDisconnectAids |= 1 << aid;
     else  reinterpret_cast<RKNet::Controller*>(controller)->ProcessRACEPacket(aid, packet, size);
