@@ -23,6 +23,7 @@ class UnkUnkFriendRoomManager {
 }; size_assert(UnkUnkFriendRoomManager, 0x8);
 
 class UnkFriendRoomManager {
+public:
     ~UnkFriendRoomManager(); //805dae80
     UnkFriendRoomManager(); //805daec0
     UnkUnkFriendRoomManager packetHolders[12];
@@ -30,6 +31,9 @@ class UnkFriendRoomManager {
     u32 lastSentAid;
     RKNet::ROOMPacket receivedPackets[24]; //0xf4 arranged by pairs
     u8 unknown_0x154[4];
+
+    void HandleROOMPacket(u8 playerId, u8 myAid, RKNet::ROOMPacket& packet); //805db358
+    void Update(); //805daf38
 }; //0x158
 size_assert(UnkFriendRoomManager, 0x158);
 
@@ -116,8 +120,15 @@ public:
     MatchingMessageWindow messageWindow; //0x54
     CountDownTimerControl countdownControl; //0x1c8
     CountDown countdown; //0x344
-    u8 unknown_0x350[0x360 - 0x350];
-    PageId nextPageId;
+    //OnActivate dispatches on roleState: 0 -> Controller::StartRoom(localPlayerCount),
+    //1 -> Controller::JoinRoom(friendIdx, localPlayerCount), 2/3 -> re-form room after a race
+    //(no network call). OnInit sets it to -1 (or 2/3 for the FROM_FROOM_RACE sections).
+    u32 roleState; //0x350 0 host, 1 guest, 2 host reconnect, 3 guest reconnect, -1 undecided
+    u32 friendIdx; //0x354 roster index handed to JoinRoom
+    u8 localPlayerCount; //0x358 set by OnInit from the section id
+    u8 padding[3];
+    u32 phase; //0x35c 0 hosting, 1 joining, 2 reconnect, 3 matched, 4 starting, 5 exiting, 6 cantJoin, 7 disconnect
+    PageId nextPageId; //0x360
 };
 size_assert(FriendRoomWaiting, 0x364);
 
@@ -149,7 +160,8 @@ public:
     u32 playerCount; //0x2ae8
     u32 waitingDuration; //0x2aec at 3600 frames something happens with the globe (reset?)
     bool isWaiting; //0x2af0 if true, busySymbol is made visible
-    u8 unknown_0x2af1[0x2af8 - 0x2af1];
+    u8 unknown_0x2af1[0x2af4 - 0x2af1];
+    u32 startedGameMode; //0x2af4 0: VS, 1: Team VS, 2: Coin Runners, 3: Balloon Battle
     u8 lastMessageId; //0x2af8 1 to 4 
     u8 unknown_0x2af9[0x2b08 - 0x2af9];
     UnkFriendRoomManager unknownStruct; //0x2b08
