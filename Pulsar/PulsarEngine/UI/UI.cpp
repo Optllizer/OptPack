@@ -114,6 +114,11 @@ void ExpSection::CreatePulPages() {
         this->CreateAndInitPage(*this, PULPAGE_TEAMSELECT);
         this->CreateAndInitPage(*this, RoomKickPage::id);
     }
+    //the game's two-button box over the main menu, for its Retro WFC buttons' question: Retro WFC or Direct Join (OnlineModePopup). The
+    //main menu's sections don't have it; their archive (Title.szs) has its controls
+    if(this->pages[PAGE_MAIN_MENU] != nullptr && this->pages[PAGE_VOTERANDOM_MESSAGE_BOX] == nullptr) {
+        this->CreateAndInitPage(*this, PAGE_VOTERANDOM_MESSAGE_BOX);
+    }
 }
 
 void ExpSection::CreateAndInitPage(ExpSection& self, u32 id) {

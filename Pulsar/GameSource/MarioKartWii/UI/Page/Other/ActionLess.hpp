@@ -9,6 +9,7 @@
 namespace Pages {
 
 class ActionLess : public Page { //has to be ended by another Page
+public:
     ActionLess(); //805bab40 inlined
     ~ActionLess() override; //805bab84 vtable 808b7480
     void OnInit() override; //0x28 805babec

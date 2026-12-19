@@ -5,13 +5,43 @@
 #include <UI/TeamSelect/TeamSelect.hpp>
 #include <UI/UI.hpp>
 #include <Settings/UI/ExpWFCMainPage.hpp>
+#include <DirectJoin/DirectJoin.hpp>
+#include <DirectJoin/JoinCode.hpp>
+#include <MarioKartWii/UI/Layout/ControlLoader.hpp>
+#include <MarioKartWii/UI/Text/Text.hpp>
+#include <include/c_wchar.h>
 
 namespace Pulsar {
 namespace UI {
 
 kmWrite32(0x805d8260, 0x60000000); //nop initcontrolgroup
 
-ExpFroom::ExpFroom() : areControlsHidden(false) {
+/*The Direct Join room code goes in the middle of the top bar (TopMenuOverlay's bg/MenuObiTop), right above the Mii heads: the friend room
+puts them in a row centered on x 0 at y 136 (FriendRoomManager::AfterControlUpdate, 50 apart), so a host alone has its head in the middle.
+Its look is the globe's friend code line under a Mii name (globe/NameWindow's user_id and its shadow, kart_kanji_font at 25.8), with the
+name and flag hidden. The text box is centered on the control: x 0 in both formats.
+Above the heads, the bar's teal line is at y 194 and the screen ends at 228. Left of the heads the line rises to a spike (y 205 at its top;
+x -107 in 16:9, where the bar is stretched, -79 in 4:3), so the text stays above y 207: at scale 0.75 the line's center is 12 x 0.75 under
+the control, its base line 8.4 x 0.75 under that center, and capitals about 13 tall. "Room Code: 1234-5678-9012" is 255 wide*/
+static const float roomCodeScale = 0.75f;
+static const float roomCodeY = 224.5f; //the text's center at 215.5: base line at 209.2, tops at about 222
+
+static void LoadRoomCode(LayoutUIControl& control) {
+    static const char* noAnimGroups[2] = { nullptr, nullptr }; //the brctr has no groups, but a nullptr list is never safe
+    ControlLoader loader(&control);
+    loader.Load("globe", "NameWindow", "Name", noAnimGroups);
+    control.SetPaneVisibility("mii_name_null", false);
+    control.SetPaneVisibility("flag_null", false);
+    PositionAndScale& place = control.positionAndscale[0];
+    place.position.x = 0.0f;
+    place.position.y = roomCodeY;
+    place.scale.x = roomCodeScale;
+    place.scale.z = roomCodeScale;
+    control.CalcPositions();
+    control.isHidden = true;
+}
+
+ExpFroom::ExpFroom() : areControlsHidden(false), roomCodeShown(0), isRoomCodeSet(false) {
         this->onSettingsClickHandler.subject = this;
         this->onSettingsClickHandler.ptmf = &ExpFroom::OnSettingsButtonClick;
         this->onTeamsClickHandler.subject = this;
@@ -23,7 +53,7 @@ ExpFroom::ExpFroom() : areControlsHidden(false) {
 
 void ExpFroom::OnInit() {
 
-    this->InitControlGroup(8); //5 usually + settings button + teams button
+    this->InitControlGroup(9); //5 usually + settings, teams and kick buttons + the Direct Join room code
     FriendRoom::OnInit();
 
     this->AddControl(5, settingsButton, 0);
@@ -44,6 +74,10 @@ void ExpFroom::OnInit() {
     this->kickButton.buttonId = 7;
     this->kickButton.SetOnClickHandler(this->onKickClickHandler, 0);
     this->kickButton.SetOnSelectHandler(this->onButtonSelectHandler);
+
+    this->AddControl(8, this->roomCode, 0);
+    LoadRoomCode(this->roomCode);
+    this->isRoomCodeSet = false;
 }
 
 void ExpFroom::OnResume() {
@@ -53,6 +87,7 @@ void ExpFroom::OnResume() {
 }
 
 void ExpFroom::OnActivate() {
+    this->isRoomCodeSet = false; //a new room can have a new code
     ExpWFCModeSel::ClearModeContexts();
     System::sInstance->netMgr.region = 0x36B;
     FriendRoom::OnActivate();
@@ -87,6 +122,11 @@ void ExpFroom::OnKickButtonClick(PushButton& button, u32 hudSlotId) {
 
 void ExpFroom::AfterControlUpdate() {
     FriendRoom::AfterControlUpdate();
+    //Direct Join rooms are made and joined with a room code: no friend roster to add to
+    if(DirectJoin::Mgr::IsActive()) {
+        this->addFriendsButton.isHidden = true;
+        this->addFriendsButton.manipulator.inaccessible = true;
+    }
     const Section* section = SectionMgr::sInstance->curSection;
     Pages::Globe* globe = section->Get<Pages::Globe>();
     Pages::FriendRoomWaiting* waiting = section->Get<Pages::FriendRoomWaiting>();
@@ -122,7 +162,30 @@ void ExpFroom::AfterControlUpdate() {
     }
     this->kickButton.isHidden = this->teamsButton.isHidden;
     this->kickButton.manipulator.inaccessible = this->teamsButton.isHidden;
+    this->UpdateRoomCode(hidden);
+}
 
+//Only on the Direct Join host's screen, from when its code exists (the room is made after that, so always in the room), as long as the
+//room's controls show (not under the settings, teams and kick pages)
+void ExpFroom::UpdateRoomCode(bool hidden) {
+    const DirectJoin::Mgr& mgr = DirectJoin::Mgr::sInstance;
+    const bool hasCode = DirectJoin::Mgr::IsHost() && (mgr.stage == DirectJoin::STAGE_HOST_READY || mgr.stage == DirectJoin::STAGE_IN_ROOM);
+    this->roomCode.isHidden = hidden || !hasCode;
+    if(!hasCode) {
+        this->isRoomCodeSet = false;
+        return;
+    }
+    if(this->isRoomCodeSet && this->roomCodeShown == mgr.joinCode) return;
+    static wchar_t text[40]; //"Room Code: " and the code's 14 characters
+    wchar_t code[16];
+    DirectJoin::FormatJoinCode(mgr.joinCode, code, 16);
+    swprintf(text, 40, L"Room Code: %ls", code);
+    Text::Info info;
+    info.strings[0] = text;
+    this->roomCode.SetTextBoxMessage("user_id", BMG_TEXT, &info);
+    this->roomCode.SetTextBoxMessage("user_id_shadow", BMG_TEXT, &info);
+    this->roomCodeShown = mgr.joinCode;
+    this->isRoomCodeSet = true;
 }
 
 void ExpFroom::OnMessageBoxClick(Pages::MessageBoxTransparent* msgBoxPage) {

@@ -35,6 +35,12 @@ private:
     PushButton teamsButton;
     PushButton kickButton;
     bool areControlsHidden;
+    //A Direct Join host's room code ("Room Code: 1234-5678-9012") in the middle of the top bar, right above the Mii heads, all the time
+    //once the code exists (UpdateRoomCode)
+    void UpdateRoomCode(bool hidden);
+    LayoutUIControl roomCode;
+    u64 roomCodeShown; //the code its text was made for
+    bool isRoomCodeSet; //false until the text is made, and again when the page opens
 public:
     PulPageId topSettingsPage;
 };
