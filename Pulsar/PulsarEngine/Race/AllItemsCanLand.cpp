@@ -20,39 +20,39 @@ int UseItem(Kart::Collision *kartCollision, ItemId id){
 }
 
 int AllShocksCanLand(Kart::Collision *kartCollision){
-    if (System::sInstance->IsContext(PULSAR_CT)) return UseItem(kartCollision, LIGHTNING);
+    if (System::sInstance->HasOptPackItems()) return UseItem(kartCollision, LIGHTNING);
     return -1;
 }
 
 int AllMegasCanLand(Kart::Collision *kartCollision){
-    if (System::sInstance->IsContext(PULSAR_CT)) return UseItem(kartCollision, MEGA_MUSHROOM);
+    if (System::sInstance->HasOptPackItems()) return UseItem(kartCollision, MEGA_MUSHROOM);
     return -1;
 }
 
 int AllFeathersCanLand(Kart::Collision *kartCollision){
-    if (System::sInstance->IsContext(PULSAR_CT)) return UseItem(kartCollision, BLOOPER);
+    if (System::sInstance->HasOptPackItems()) return UseItem(kartCollision, BLOOPER);
     return -1;
 }
 
 int AllPOWsCanLand(Kart::Collision *kartCollision){
-    if (System::sInstance->IsContext(PULSAR_CT)) return UseItem(kartCollision, POW_BLOCK);
+    if (System::sInstance->HasOptPackItems()) return UseItem(kartCollision, POW_BLOCK);
     return -1;
 }
 
 int AllGoldensCanLand(Kart::Collision *kartCollision){
-    if (System::sInstance->IsContext(PULSAR_CT)) return UseItem(kartCollision, MUSHROOM);
+    if (System::sInstance->HasOptPackItems()) return UseItem(kartCollision, MUSHROOM);
     return -1;
 }
 
 int AllBulletsCanLand(Kart::Collision *kartCollision){
-    if (System::sInstance->IsContext(PULSAR_CT)) return UseItem(kartCollision, BULLET_BILL);
+    if (System::sInstance->HasOptPackItems()) return UseItem(kartCollision, BULLET_BILL);
     return -1;
 }
 
 //Enable Item Falling by Gabriela. Ported to Pulsar by Optllizer
 //https://github.com/Gabriela-Orzechowska/MKW-Cosmos/blob/main/code/Race/AllItemsCanLand.cpp#L96
 void EnableItemFalling(ObjProperties& dest, ObjProperties& src){
-    if(!System::sInstance->IsContext(PULSAR_CT)) return;
+    if(!System::sInstance->HasOptPackItems()) return;
     dest.canFallOnTheGround = true;
     dest.canFallOnTheGround2 = true;
     if(!System::sInstance->IsContext(PULSAR_MODE_OTT)) return;
