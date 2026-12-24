@@ -1,4 +1,5 @@
 #include <Ghost/GhostManager.hpp>
+#include <Ghost/ReplacedTracks.hpp>
 #include <Settings/Settings.hpp>
 #include <IO/IO.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
@@ -29,6 +30,8 @@ void Mgr::DestroyInstance() {
 /*
 Cornerstone function; Creates the folders if they have been deleted somehow,
 reads them, fetches the leaderboard, creates GhostDatas based on the rkgs, sets the expert time
+If a regular track is replaced (My Stuff), its ghosts and leaderboard are in a folder of their own, (track)/(mode)/(CRC32 of the file), and
+it has no expert, so that nothing of the regular track changes. A MyStuff folder in between would make the paths too long for ipcMaxPath
 */
 
 void Mgr::Init(PulsarId id) {
@@ -45,6 +48,13 @@ void Mgr::Init(PulsarId id) {
     char folderModePath[IOS::ipcMaxPath];
     snprintf(folderModePath, IOS::ipcMaxPath, "%s/%s", folderPath, System::ttModeFolders[ttMode]);
     exists = io->FolderExists(folderModePath); //Create 150/150F etc..
+    const u32 replacedCRC32 = GetReplacedTrackCRC32(id);
+    if(replacedCRC32 != 0) {
+        if(!exists) io->CreateFolder(folderModePath);
+        snprintf(folderPath, IOS::ipcMaxPath, "%s/%08x", folderModePath, replacedCRC32);
+        strncpy(folderModePath, folderPath, IOS::ipcMaxPath);
+        exists = io->FolderExists(folderModePath);
+    }
     if(!exists) io->CreateFolder(folderModePath);
     else io->ReadFolder(folderModePath); //Reads all files contained in the folder
 
@@ -58,7 +68,7 @@ void Mgr::Init(PulsarId id) {
     DVD::FileInfo info;
     char expertName[IOS::ipcMaxPath];
     cupsConfig->GetExpertPath(expertName, id, ttMode);
-    this->expertEntryNum = DVD::ConvertPathToEntryNum(expertName);
+    this->expertEntryNum = replacedCRC32 != 0 ? -1 : DVD::ConvertPathToEntryNum(expertName);
     if(this->expertEntryNum >= 0) {
 
         DVD::FastOpen(this->expertEntryNum, &info);
@@ -133,9 +143,7 @@ void Mgr::Reset() {
 }
 
 void Mgr::SaveLeaderboard() {
-    char folderPath[IOS::ipcMaxPath];
-    CupsConfig::sInstance->GetTrackGhostFolder(folderPath, this->pulsarId);
-    this->leaderboard.Save(folderPath);
+    this->leaderboard.Save(folderPath); //set by Init
 }
 /*
 u32 Mgr::GetGhostIndex(const GhostListEntry& entry) const {
@@ -270,14 +278,15 @@ void Mgr::CreateAndSaveFiles(Mgr* self) {
     self->SaveLeaderboard();
     Settings::Mgr::sInstance->Save(); //trophies
 
-    char prevGhostFile[IOS::ipcMaxPath];
-    u32 prevFileIndex = self->files[self->mainGhostIndex].padding;
-    if(prevFileIndex != expertFileIdx) io->GetFolderFilePath(prevGhostFile, prevFileIndex);
+    char prevGhostFile[IOS::ipcMaxPath] = "";
+    u32 prevFileIndex = 0xFF; //solo run, mainGhostIndex is 0xFF and there is nothing in files to look at
+    if(self->mainGhostIndex < self->rkgCount) prevFileIndex = self->files[self->mainGhostIndex].padding;
+    if(prevFileIndex != expertFileIdx && prevFileIndex != 0xFF) io->GetFolderFilePath(prevGhostFile, prevFileIndex);
 
     self->Init(CupsConfig::sInstance->GetWinning());
 
     if(prevFileIndex == expertFileIdx) self->mainGhostIndex = 0;
-    else for(int i = 1; i < self->rkgCount; ++i) {
+    else for(int i = self->HasExpert(); i < self->rkgCount; ++i) { //the expert is the first one if the track has one
         char curFileName[IOS::ipcMaxPath];
         io->GetFolderFilePath(curFileName, self->files[i].padding);
         if(strcmp(prevGhostFile, curFileName) == 0) {
@@ -377,7 +386,13 @@ kmCall(0x8052f5e4, GhostHeaderGetCorrectRKG);
 //Function name says it all
 void Mgr::LoadCorrectMainGhost(Pages::GhostManager& ghostManager, u8 r4) {
     Mgr* self = Mgr::sInstance;
-    self->LoadGhost(*ghostManager.rkgPointer, self->GetGhostData(self->mainGhostIndex).padding);
+    u32 index = self->mainGhostIndex;
+    if(index >= self->rkgCount) index = self->HasExpert(); //retry after a solo run: the first saved ghost
+    if(index >= self->rkgCount) {
+        ghostManager.state = IDLE; //nothing to load
+        return;
+    }
+    self->LoadGhost(*ghostManager.rkgPointer, self->GetGhostData(index).padding);
     if(ghostManager.state == SAVED_GHOST_RACE_FROM_MENU) ghostManager.state = STAFF_GHOST_RACE_FROM_MENU;
     //faking that it's a staff so it copies from the buffer and not savadatamanager
 }

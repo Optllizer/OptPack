@@ -641,6 +641,7 @@ LoadCourseArchive__10ArchiveMgrF8CourseIdPQ23EGG4Heapb = 0x80540760
 GetFile__10ArchiveMgrCF13ArchiveSourcePCcPUi = 0x805411fc
 RequestLoadCourseAsync__10ArchiveMgrF8CourseId = 0x805419ac
 sInstance__10ArchiveMgr = 0x809bd738
+courseFileNames__10ArchiveMgr = 0x808b3984
 
 ##SCENE
 GetCurrent__9GameSceneFv = 0x8051bed0
