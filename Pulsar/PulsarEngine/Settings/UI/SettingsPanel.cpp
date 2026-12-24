@@ -90,7 +90,9 @@ void SettingsPanel::OnInit() {
             this->radioSettings[i][radioIdx] = settings.GetSettingValue(static_cast<Settings::Type>(i), radioIdx);
         }
         for(int scrollerIdx = 0; scrollerIdx < Settings::Params::scrollerCount[i]; ++scrollerIdx) {
-            this->scrollerSettings[i][scrollerIdx] = settings.GetSettingValue(static_cast<Settings::Type>(i), scrollerIdx + 6);
+            u8 value = settings.GetSettingValue(static_cast<Settings::Type>(i), scrollerIdx + 6);
+            if(value >= Settings::Params::optionsPerPagePerScroller[i][scrollerIdx]) value = 0; //ex. a scroller the settings file didn't have yet
+            this->scrollerSettings[i][scrollerIdx] = value;
         }
     }
     MenuInteractable::OnInit();

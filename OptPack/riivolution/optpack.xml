@@ -25,31 +25,6 @@
 					<patch id="savetosdclassicoptpulsar" />
 				</choice>
 			</option>
-			<option name="My Stuff Modifications">
-				<choice name="My Stuff">
-					<patch id="mystuffoptpulsar" />
-				</choice>
-				<choice name="My Stuff 2">
-					<patch id="mystuff2optpulsar" />
-				</choice>
-		         <choice name="CTGP-R Music">
-					<patch id="ctgprmusicoptpulsar" />
-				</choice>
-		         <choice name="CTGP+MyStuff">
-					<patch id="ctgprmusicoptpulsar" />
-					<patch id="mystuffoptpulsar" />
-				</choice>
-		         <choice name="CTGP+MyStuff2">
-					<patch id="ctgprmusicoptpulsar" />
-					<patch id="mystuff2optpulsar" />
-				</choice>
-		         <choice name="Music 1 Only">
-					<patch id="musicoptpulsar" />
-				</choice>
-		         <choice name="Music 2 Only">
-					<patch id="musicoptpulsar" />
-				</choice>
-			</option>
 			<!-- <option name="Save Select">
 				<choice name="OptPack Save">
 					<patch id="savetosdoptpulsar" />
@@ -79,6 +54,10 @@
 	    <memory valuefile="/optpack/binaries/Loader.pul" offset="0x80004000"/>
 		<folder external="/optpack/binaries" disc="/Binaries" create="true"/>
 		<folder external="/optpack/assets" disc="/" create="true"/>
+		<!-- The game picks from these: Settings, Page 6, My Stuff -->
+		<folder external="/optpack/My Stuff" disc="/MyStuff1" create="true"/>
+		<folder external="/optpack/My Stuff 2" disc="/MyStuff2" create="true"/>
+		<folder external="/ctgpr/My Stuff" disc="/MyStuffCTGP" create="true"/>
 	</patch>	
 	<patch id="optpulsar">		
 		<folder external="/optpack/menuandstuff" disc="/" create="true" /> 
@@ -611,38 +590,6 @@
 		<file disc="/Race/Course/446.szs" external="/optpack/tracks/202.szs" create="True"/>
 		<file disc="/Race/Course/447.szs" external="/optpack/tracks/203.szs" create="True"/>
 	</patch>
-	<patch id="ctgprmusicoptpulsar">
-		<folder external="/ctgpr/My Stuff" disc="/sound/" />
-		<folder external="/ctgpr/My Stuff" disc="/sound/strm" />
-		<folder external="/ctgpr/My Stuff/packmusic" disc="/Sound/strm" create="true"/>
-		<!--<file external="/ctgpr/My Stuff/title_bg.brstm" disc="/sound/strm/title_bg.brstm" create="true" />
-		<file external="/ctgpr/My Stuff/offline_bg.brstm" disc="/sound/strm/offline_bg.brstm" create="true" />
-		<file external="/ctgpr/My Stuff/wifi_bg.brstm" disc="/sound/strm/wifi_bg.brstm" create="true" />-->
-	</patch>
-	<patch id="musicoptpulsar">
-		<folder external="/optpack/My Stuff" disc="/sound/" />
-		<folder external="/optpack/My Stuff" disc="/sound/strm" />
-		<folder external="/optpack/My Stuff/packmusic" disc="/Sound/strm" create="true"/>
-		<!--<file external="/optpack/My Stuff/title_bg.brstm" disc="/sound/strm/title_bg.brstm" create="true" />
-		<file external="/optpack/My Stuff/offline_bg.brstm" disc="/sound/strm/offline_bg.brstm" create="true" />
-		<file external="/optpack/My Stuff/wifi_bg.brstm" disc="/sound/strm/wifi_bg.brstm" create="true" />-->	
-	</patch>
-	<patch id="music2optpulsar">
-		<folder external="/optpack/My Stuff 2" disc="/sound/" />
-		<folder external="/optpack/My Stuff 2" disc="/sound/strm" />  
-		<folder external="/optpack/My Stuff 2/packmusic" disc="/Sound/strm" create="true"/>
-		<!--<file external="/optpack/My Stuff2/title_bg.brstm" disc="/sound/strm/title_bg.brstm" create="true" />
-		<file external="/optpack/My Stuff2/offline_bg.brstm" disc="/sound/strm/offline_bg.brstm" create="true" />
-		<file external="/optpack/My Stuff2/wifi_bg.brstm" disc="/sound/strm/wifi_bg.brstm" create="true" />-->			
-	</patch>		
-	<patch id="mystuffoptpulsar">
-		<folder external="/optpack/My Stuff" recursive="false" />
-		<folder external="/optpack/My Stuff" disc="/" />
-		<folder external="/optpack/My Stuff/packmusic" disc="/Sound/strm" create="true"/>
-		<!--<file external="/optpack/My Stuff/title_bg.brstm" disc="/sound/strm/title_bg.brstm" create="true" />
-		<file external="/optpack/My Stuff/offline_bg.brstm" disc="/sound/strm/offline_bg.brstm" create="true" />
-		<file external="/optpack/My Stuff/wifi_bg.brstm" disc="/sound/strm/wifi_bg.brstm" create="true" />-->	
-	</patch>		
 	<patch id="tracksoptpulsar">
 		<file disc="/Race/Course/castle_course.szs"  external="/optpackbeta/tracks/castle_course.szs" />
 		<file disc="/Race/Course/ridgehighway_course.szs" external="/optpackbeta/tracks/ridgehighway_course.szs" />
@@ -676,14 +623,6 @@
 		<file disc="/Race/Course/old_town_ds.szs" external="/optpackbeta/tracks/old_town_ds.szs" />
 		<file disc="/Race/Course/old_mario_sfc.szs" external="/optpackbeta/tracks/old_mario_sfc.szs" />
 		<file disc="/Race/Course/old_obake_sfc.szs" external="/optpackbeta/tracks/old_obake_sfc.szs" />
-	</patch>
-	<patch id="mystuff2optpulsar">
-		<folder external="/optpack/My Stuff 2" recursive="false" />
-		<folder external="/optpack/My Stuff 2" disc="/" />
-		<folder external="/optpack/My Stuff 2/packmusic" disc="/Sound/strm" create="true"/>
-		<!--<file external="/optpack/My Stuff2/title_bg.brstm" disc="/sound/strm/title_bg.brstm" create="true" />
-		<file external="/optpack/My Stuff2/offline_bg.brstm" disc="/sound/strm/offline_bg.brstm" create="true" />
-		<file external="/optpack/My Stuff2/wifi_bg.brstm" disc="/sound/strm/wifi_bg.brstm" create="true" />-->	
 	</patch>
 	<patch id="savetosdrwfcpulsar">
 		<savegame clone="true" external="/riivolution/save/RetroWFC/{$__gameid}{$__region}"/>
