@@ -214,6 +214,16 @@ void SettingsPanel::OnActivate() {
         }
 
     }
+    //Host page: Mode is the last row, below Races Per GP, so these two swap the places they have in RadioBase and UpDownBase.brctr
+    const float radioRowY = -20.0f;
+    const float scrollerRowY = -75.0f;
+    const bool isHostPage = this->sheetIdx == Settings::SETTINGSTYPE_HOST;
+    RadioButtonControl& modeRow = this->radioButtonControls[SETTINGHOST_RADIO_MODE];
+    UpDownControl& scrollerRow = this->upDownControls[0];
+    modeRow.positionAndscale[0].position.y = isHostPage ? scrollerRowY : radioRowY;
+    scrollerRow.positionAndscale[0].position.y = isHostPage ? radioRowY : scrollerRowY;
+    modeRow.CalcPositions(); //also moves the option buttons
+    scrollerRow.CalcPositions(); //also moves the arrows and the value
     MenuInteractable::OnActivate();
 
         if(isVotingSection) {
