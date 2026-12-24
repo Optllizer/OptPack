@@ -132,7 +132,7 @@ kmWrite32(0x807F4DB8, 0x38000001);
 
 //Draggable blue shells
 static void DraggableBlueShells(Item::PlayerObj& sub) {
-    if(!System::sInstance->IsContext(PULSAR_CT)) {
+    if(!System::sInstance->HasOptPackItems()) {
         sub.isNotDragged = true;
     }
 }
@@ -182,7 +182,7 @@ kmWrite24(0x808A9FF3, 'PUL');
 
 //Accurate Item Roulette Roulette by BrawlBox
 static int AccurateItemRoulette(Item::ItemSlotData *itemSlotData, u16 itemBoxType, u8 position, ItemId prevRandomItem, bool r7){
-        if (!IsBattle()){
+        if (!IsBattle() && !System::sInstance->IsContext(PULSAR_VANILLA)){
             const u8 playerId = Raceinfo::sInstance->playerIdInEachPosition[position-1];
             Item::Player *itemPlayer = &Item::Manager::sInstance->players[playerId];
             return itemSlotData->DecideItem(itemBoxType, position, itemPlayer->isHuman, 0x1, itemPlayer);

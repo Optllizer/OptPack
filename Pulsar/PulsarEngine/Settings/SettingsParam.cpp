@@ -8,7 +8,7 @@ namespace Pulsar {
 namespace Settings {
 
 u8 Params::radioCount[Params::pageCount] ={
-    5, 5, 4, 3, 2, 4 //menu, race, host, OTT, KO
+    5, 5, 5, 3, 2, 4 //menu, race, host, OTT, KO
     //Add user radio count here
 
 };
@@ -18,7 +18,7 @@ u8 Params::buttonsPerPagePerRow[Params::pageCount][Params::maxRadioCount] = //fi
 {
     { 2, 2, 2, 3, 2, 0 }, //Menu 
     { 2, 2, 2, 2, 4, 0 }, //Race
-    { 2, 4, 2, 3, 0, 0 }, //Host
+    { 2, 4, 2, 3, 2, 0 }, //Host
     { 2, 2, 2, 0, 0, 0 }, //OTT
     { 2, 2, 0, 0, 0, 0 }, //KO
     { 2, 2, 2, 3, 0, 0 }, //Menu2

@@ -1030,6 +1030,7 @@ SetPositionAnim__9UIControlFR16PositionAndScalef = 0x8063d194
 InitControlGroup__9UIControlFUi = 0x8063d268
 AddControl__9UIControlFUiP9UIControl = 0x8063d278
 GetClassName__9UIControlCFv = 0x8063d3c0
+CalcPositions__9UIControlFv = 0x8063d3cc
 vf_0x30__9UIControlFv = 0x8063d608
 PlaySound__9UIControlFUiUi = 0x8063d74c
 __vt__9UIControl = 0x808bf008

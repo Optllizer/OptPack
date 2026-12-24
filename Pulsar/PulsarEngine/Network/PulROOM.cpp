@@ -98,6 +98,8 @@ static void BeforeROOMSend(RKNet::PacketHolder<PulROOM>* packetHolder, PulROOM* 
 
         const u8 isStartOPTWW = (originalMessage == 4);
         const u8 isStartOTWW = (originalMessage == 5);
+        const u8 isVanilla = settings.GetSettingValue(Settings::SETTINGSTYPE_HOST, SETTINGHOST_RADIO_MODE) == HOSTSETTING_MODE_VANILLA
+            && !isStartOPTWW && !isStartOTWW; //worldwides always have the OptPack items
 
         destPacket->hostSystemContext = (ottOnline != OTTSETTING_OFFLINE_DISABLED) << PULSAR_MODE_OTT //ott
             | (ottOnline == OTTSETTING_ONLINE_FEATHER) << PULSAR_FEATHER //ott feather
@@ -108,7 +110,8 @@ static void BeforeROOMSend(RKNet::PacketHolder<PulROOM>* packetHolder, PulROOM* 
             | settings.GetSettingValue(Settings::SETTINGSTYPE_HOST, SETTINGHOST_ALLOW_REGS) << PULSAR_REGS
             | (regOnly == HOSTSETTING_ALLOW_REGONLY_ENABLED) << PULSAR_REGSONLY
             | isStartOPTWW << PULSAR_STARTOPTWW
-            | isStartOTWW << PULSAR_STARTOTTWW;
+            | isStartOTWW << PULSAR_STARTOTTWW
+            | isVanilla << PULSAR_VANILLA;
 
         u8 raceCount;
         if (koSetting == KOSETTING_ENABLED) raceCount = 0xFE;
