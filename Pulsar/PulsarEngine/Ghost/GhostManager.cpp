@@ -48,10 +48,10 @@ void Mgr::Init(PulsarId id) {
     char folderModePath[IOS::ipcMaxPath];
     snprintf(folderModePath, IOS::ipcMaxPath, "%s/%s", folderPath, System::ttModeFolders[ttMode]);
     exists = io->FolderExists(folderModePath); //Create 150/150F etc..
-    const u32 replacedCRC32 = GetReplacedTrackCRC32(id);
-    if(replacedCRC32 != 0) {
+    this->replacedCRC32 = GetReplacedTrackCRC32(id);
+    if(this->replacedCRC32 != 0) {
         if(!exists) io->CreateFolder(folderModePath);
-        snprintf(folderPath, IOS::ipcMaxPath, "%s/%08x", folderModePath, replacedCRC32);
+        snprintf(folderPath, IOS::ipcMaxPath, "%s/%08x", folderModePath, this->replacedCRC32);
         strncpy(folderModePath, folderPath, IOS::ipcMaxPath);
         exists = io->FolderExists(folderModePath);
     }
@@ -68,7 +68,7 @@ void Mgr::Init(PulsarId id) {
     DVD::FileInfo info;
     char expertName[IOS::ipcMaxPath];
     cupsConfig->GetExpertPath(expertName, id, ttMode);
-    this->expertEntryNum = replacedCRC32 != 0 ? -1 : DVD::ConvertPathToEntryNum(expertName);
+    this->expertEntryNum = this->replacedCRC32 != 0 ? -1 : DVD::ConvertPathToEntryNum(expertName);
     if(this->expertEntryNum >= 0) {
 
         DVD::FastOpen(this->expertEntryNum, &info);
@@ -129,6 +129,7 @@ void Mgr::Reset() {
     this->pulsarId = PULSARID_NONE;
     this->lastUsedSlot = 0;
     this->expertGhost.isActive = false;
+    this->replacedCRC32 = 0;
     mainGhostIndex = 0xFF;
     for(int i = 0; i < 3; ++i) selGhostsIndex[i] = 0xFF;
     this->favGhostFileIndex[0] = 0xFF;

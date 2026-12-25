@@ -53,12 +53,20 @@ void ExpGhostSelect::OnInit() {
 }
 
 //BottomText will display the current TTmode as well as if the player has a trophy on the track
+//A replaced regular track (My Stuff) has no trophy, the name of its ghost folder is displayed instead
 void ExpGhostSelect::OnActivate() {
     GhostSelect::OnActivate();
     const System* system = System::sInstance;
     if (system->GetInfo().HasTrophies()) {
         u32 bmgId;
-        const Text::Info text = GetCourseBottomText(CupsConfig::sInstance->GetWinning(), &bmgId);
+        Text::Info text = GetCourseBottomText(CupsConfig::sInstance->GetWinning(), &bmgId);
+        const u32 replacedCRC32 = Ghosts::Mgr::sInstance->replacedCRC32;
+        wchar_t ghostFolder[0x20];
+        if (replacedCRC32 != 0) {
+            swprintf(ghostFolder, 0x20, L"Ghost (%08x)", replacedCRC32);
+            text.strings[0] = ghostFolder;
+            bmgId = BMG_TEXT;
+        }
         this->bottomText.SetMessage(bmgId, &text);
     }
     this->ctrlMenuPageTitleText.SetMessage(BMG_CHOOSE_GHOST_DATA);
