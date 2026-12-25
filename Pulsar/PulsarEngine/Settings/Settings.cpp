@@ -78,34 +78,7 @@ void Mgr::Init(const u16* totalTrophyCount, const char* path/*, const char *curM
     this->AdjustSections();
     io->Overwrite(this->rawBin->header.fileSize, this->rawBin);
     io->Close();
-}
-
-TrackTrophy* Mgr::FindTrackTrophy(u32 crc32, TTMode mode) const {
-    u32 trackCount = this->rawBin->GetSection<MiscParams>().trackCount;
-    TrophiesHolder& trophiesHolder = this->rawBin->GetSection<TrophiesHolder>();
-
-    for(int i = 0; i < trackCount; ++i) if(trophiesHolder.trophies[i].crc32 == crc32) {
-        return &trophiesHolder.trophies[i];
-    }
-    return nullptr;
-}
-
-void Mgr::AddTrophy(u32 crc32, TTMode mode) {
-    TrackTrophy* trophy = this->FindTrackTrophy(crc32, mode);
-    if(trophy != nullptr && !trophy->hastrophy[mode]) {
-        ++(this->rawBin->GetSection<TrophiesHolder>().trophyCount[mode]);
-        trophy->hastrophy[mode] = true;
-    }
-}
-
-bool Mgr::HasTrophy(u32 crc32, TTMode mode) const {
-    const TrackTrophy* trophy = this->FindTrackTrophy(crc32, mode);
-    if(trophy != nullptr && trophy->hastrophy[mode]) return true;
-    return false;
-}
-
-bool Mgr::HasTrophy(PulsarId id, TTMode mode) const {
-    return this->HasTrophy(CupsConfig::sInstance->GetCRC32(id), mode);
+    this->InitTrophies();
 }
 
 u8 Mgr::GetSettingValue(Type type, u32 setting) const {
