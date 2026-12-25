@@ -22,7 +22,7 @@ class NANDIO : public IO {
     bool CreateFolder(const char* path) override;
     void ReadFolder(const char* path) override;
 
-    friend IO* IO::CreateInstance(IOType type, EGG::Heap* heap, EGG::TaskThread* const taskThread);
+    friend IO* IO::CreateSeparate(IOType type, EGG::Heap* heap, EGG::TaskThread* const taskThread);
 
 
 

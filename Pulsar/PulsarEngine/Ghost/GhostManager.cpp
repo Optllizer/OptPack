@@ -239,20 +239,20 @@ bool Mgr::SaveGhost(const RKSYS::LicenseLdbEntry& entry, u32 ldbPosition, bool i
         u32 crc32 = Mgr::GetRKGcrc32(this->rkg);
         if (ldbPosition <= ENTRY_10TH) this->leaderboard.Update(ldbPosition, entry, crc32);
         const System* system = System::sInstance;
-        system->taskThread->Request(&Mgr::CreateAndSaveFiles, this, 0);
 
         const Timer& expert = this->GetExpert();
         if(expert.isActive && expert > entry.timer && system->GetInfo().HasTrophies()) {
             gotTrophy = true;
-            Settings::Mgr::sInstance->AddTrophy(CupsConfig::sInstance->GetCRC32(this->GetPulsarId()), system->ttMode);
+            Settings::Mgr::sInstance->AddTrophy(this->GetPulsarId(), system->ttMode);
             this->leaderboard.AddTrophy();
 
         }
+        system->taskThread->Request(&Mgr::CreateAndSaveFiles, this, 0); //last, it also saves the trophy
     }
     return gotTrophy;
 }
 
-//When a request has been sent, creates and writes to a RKG, updates Settings and updates the leaderboard
+//When a request has been sent, creates and writes to a RKG, saves the trophy if there is a new one and updates the leaderboard
 void Mgr::CreateAndSaveFiles(Mgr* self) {
     char path[IOS::ipcMaxPath];
     const RKG& rkg = self->rkg;
@@ -277,7 +277,7 @@ void Mgr::CreateAndSaveFiles(Mgr* self) {
     io->Close();
 
     self->SaveLeaderboard();
-    Settings::Mgr::sInstance->Save(); //trophies
+    Settings::Mgr::sInstance->SaveTrophy();
 
     char prevGhostFile[IOS::ipcMaxPath] = "";
     u32 prevFileIndex = 0xFF; //solo run, mainGhostIndex is 0xFF and there is nothing in files to look at

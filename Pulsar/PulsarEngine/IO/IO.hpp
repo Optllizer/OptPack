@@ -49,6 +49,7 @@ public:
 
     static IO* sInstance;
     static IO* CreateInstance(IOType type, EGG::Heap* heap, EGG::TaskThread* const taskThread);
+    static IO* CreateSeparate(IOType type, EGG::Heap* heap, EGG::TaskThread* const taskThread); //not sInstance, which only has one file open at a time
     template<typename T>
     T* Alloc(u32 size) const { return EGG::Heap::alloc<T>(nw4r::ut::RoundUp(size, 0x20), 0x20, this->heap); }
     s32 GetFileSize();

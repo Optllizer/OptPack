@@ -45,12 +45,13 @@ struct MiscParams {
     static const u32 version = 1;
     static const u32 index = SECTION_MISC;
     Pulsar::SectionHeader header;
-    u32 reserved[20]; //0xc
+    u32 trophyFilesMagic; //0xc TrophyFile::fileMagic once TrophiesHolder's trophies are in files, see Trophies.cpp
+    u32 reserved[19]; //0x10
     PulsarCupId lastSelectedCup; //0x5c
     u32 trackCount; //0x60
 };
 
-struct TrophiesHolder {
+struct TrophiesHolder { //only read once, to move its trophies into files
     static const u32 tropMagic = 'TROP';
     static const u32 version = 1;
     static const u32 index = SECTION_TROPHIES;
