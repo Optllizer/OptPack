@@ -156,6 +156,9 @@ void System::UpdateContext() {
             case(RKNet::ROOMTYPE_VS_REGIONAL):
             case(RKNet::ROOMTYPE_JOINING_REGIONAL):
                 isOTT = netMgr.ownStatusData == true;
+                //a friend room that went into a worldwide keeps its host's netcode there (Network/FriendRoomRegional.cpp), until this console is back in
+                //the menus (the globe's scene); in a worldwide joined from them it is 0
+                newContext = netMgr.hostContext & (1 << PULSAR_GAMENETCODE);
                 break;
             case(RKNet::ROOMTYPE_FROOM_HOST):
             case(RKNet::ROOMTYPE_FROOM_NONHOST):

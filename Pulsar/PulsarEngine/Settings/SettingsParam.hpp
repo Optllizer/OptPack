@@ -77,6 +77,7 @@ enum HostSettings {
     SETTINGHOST_RADIO_CC = 1,
     SETTINGHOST_ALLOW_MIIHEADS = 2,
     SETTINGHOST_ALLOW_REGS = 3,
+    SETTINGHOST_RADIO_NETCODE = 4, //Smooth Netcode: HostSettingNetcode
     SETTINGHOST_SCROLL_GP_RACES = 0 + 6
 };
 
@@ -242,6 +243,14 @@ enum HostSettingRegs {
     HOSTSETTING_ALLOW_REGS_DISABLED,
     HOSTSETTING_ALLOW_REGS_ENABLED,
     HOSTSETTING_ALLOW_REGONLY_ENABLED
+};
+
+//Smooth Netcode (SETTINGHOST_RADIO_NETCODE): Network/RaceSendRate.cpp's and RemoteKarts.cpp's netcode, or the game's own, for everyone in the room.
+//Enabled is 0, as that row's byte is 0 in every settings file so far. The room's start tells the others (PULSAR_GAMENETCODE); a worldwide that
+//the room goes into keeps it, for this room's consoles
+enum HostSettingNetcode {
+    HOSTNETCODE_SMOOTH = 0, //Enabled
+    HOSTNETCODE_GAME = 1 //Disabled
 };
 
 enum HostSettingGPRACES {

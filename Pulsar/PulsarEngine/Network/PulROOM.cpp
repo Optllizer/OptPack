@@ -108,7 +108,8 @@ static void BeforeROOMSend(RKNet::PacketHolder<PulROOM>* packetHolder, PulROOM* 
             | settings.GetSettingValue(Settings::SETTINGSTYPE_HOST, SETTINGHOST_ALLOW_REGS) << PULSAR_REGS
             | (regOnly == HOSTSETTING_ALLOW_REGONLY_ENABLED) << PULSAR_REGSONLY
             | isStartOPTWW << PULSAR_STARTOPTWW
-            | isStartOTWW << PULSAR_STARTOTTWW;
+            | isStartOTWW << PULSAR_STARTOTTWW
+            | (settings.GetSettingValue(Settings::SETTINGSTYPE_HOST, SETTINGHOST_RADIO_NETCODE) == HOSTNETCODE_GAME) << PULSAR_GAMENETCODE; //every mode, worldwide starts too
 
         u8 raceCount;
         if (koSetting == KOSETTING_ENABLED) raceCount = 0xFE;

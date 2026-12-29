@@ -1984,3 +1984,9 @@ Exit__4PageFv = 0x80601f44
 SetFullVolume__Q25Audio14RaceRSARPlayerFv = 0x80716008
 HalveVolume__Q25Audio14RaceRSARPlayerFv = 0x80716018
 PlaySoundById__Q25Audio10RSARPlayerFUiUiP4Page = 0x807146a8
+#Smooth Netcode (Network/RaceSendRate.cpp, RemoteKarts.cpp)
+SendAidNextRACEPacket__Q25RKNet10ControllerCFUi = 0x80657fe4
+TrySendNextRACEPacket2nd = 0x80657e34
+VIGetRetraceCount = 0x801baba4
+DWCi_GetGT2Connection = 0x800d2900
+SetRemoteKartTarget = 0x8058b494
