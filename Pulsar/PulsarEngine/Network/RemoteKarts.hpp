@@ -6,16 +6,14 @@
 namespace Pulsar {
 namespace Network {
 
-//A racer's race header on its way to one console of the room (PulRH1.cpp's BeforeRH1SendRacer): how old that console's packets are when
-//they get here goes into its spare bytes, so that both know how long the way between them is (RemoteKarts.cpp)
-void AddPacketAge(PulRH1& packet, u8 destAid);
+// A racer's race header on its way to one console of the room (PulRH1.cpp's BeforeRH1SendRacer). A console with the earlier netcode (without RacePacer.hpp's
+// RaceTrailer) works out how long the way between the two is from what each tells the other there, in the header's spare bytes. Newer ones measure it (RacePacer.hpp's RaceTrailer)
+void AddPacketAge(PulRH1 &packet, u8 destAid);
 
-//For RaceSendRate.cpp's look at the network loop: frames of all races so far, counting on from one to the next, the time before the start
-//included; and the frames since this race's start, 0 before it
-u32 GetRaceFrames();
-u32 GetFramesSinceStart();
+// How often such a console wants the number of its packets halved, as it can't keep up with them: 0 to 2, from the same bytes
+u32 GetAskedSlowness(const RKNet::RACEHEADER1Packet &header);
 
-}//namespace Network
-}//namespace Pulsar
+}  // namespace Network
+}  // namespace Pulsar
 
 #endif

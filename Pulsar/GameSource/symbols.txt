@@ -1984,9 +1984,21 @@ Exit__4PageFv = 0x80601f44
 SetFullVolume__Q25Audio14RaceRSARPlayerFv = 0x80716008
 HalveVolume__Q25Audio14RaceRSARPlayerFv = 0x80716018
 PlaySoundById__Q25Audio10RSARPlayerFUiUiP4Page = 0x807146a8
-#Smooth Netcode (Network/RaceSendRate.cpp, RemoteKarts.cpp)
+#Smooth Netcode (Network/RaceSocket.cpp, RaceLink.cpp, RacePacing.cpp, RemoteKarts.cpp)
 SendAidNextRACEPacket__Q25RKNet10ControllerCFUi = 0x80657fe4
 TrySendNextRACEPacket2nd = 0x80657e34
 VIGetRetraceCount = 0x801baba4
 DWCi_GetGT2Connection = 0x800d2900
-SetRemoteKartTarget = 0x8058b494
+CombineSplitSendPackets__Q25RKNet10ControllerFv = 0x80657ab0
+Update__Q25RKNet9PacketMgrFv = 0x80653728
+GetPlayerIdOfLocalPlayer__8RacedataCFUc = 0x80531f70
+GetPosition__Q24Kart4LinkCFv = 0x8059020c
+SleepTicks__2OSFUx = 0x801aaca8
+WaitForRetrace__2VIFv = 0x801b99ec
+GSIRecvFrom = 0x800f1340
+GSISendTo = 0x800f13d4
+GOAGetLastError = 0x800f151c
+SetReceiveBufferSize = 0x800f1c40
+CanReceiveOnSocket = 0x800f1c9c
+CanSendOnSocket = 0x800f1ce4
+DWCi_GT2SocketErrorCallback = 0x800d3f84
