@@ -37,6 +37,7 @@ enum Context {
     PULSAR_MODE_KO,
     PULSAR_STARTOPTWW,
     PULSAR_STARTOTTWW,
+    PULSAR_VANILLA, //friend rooms: the host's Mode setting is on Vanilla, no OptPack item changes
     PULSAR_CONTEXT_COUNT,
 };
 
@@ -68,6 +69,7 @@ public:
     const Info& GetInfo() const { return this->info; }
 
     bool IsContext(Context context) const { return (this->context & (1 << context)) != 0; }
+    bool HasOptPackItems() const { return this->IsContext(PULSAR_CT) && !this->IsContext(PULSAR_VANILLA); } //for the item changes without a context of their own
     static s32 OnSceneEnter(Random& random);
 
     const char* GetModFolder() const { return modFolderName; }
