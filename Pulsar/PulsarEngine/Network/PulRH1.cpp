@@ -6,6 +6,7 @@
 #include <PulsarSystem.hpp>
 #include <Network/Network.hpp>
 #include <Network/PacketExpansion.hpp>
+#include <Network/RemoteKarts.hpp>
 
 namespace Pulsar {
 namespace Network {
@@ -21,7 +22,16 @@ void BeforeRH1Send(RKNet::PacketHolder<PulRH1>& packetHolder, PulRH1* packet, u3
     }
 }
 kmCall(0x80655458, BeforeRH1Send);
-kmCall(0x806550e4, BeforeRH1Send);
+
+//A racer's own send (RKNet::PacketMgr::CreateRH1AndExportRH1andUSERandRACEDATA), once per console of the room: r17 is that console's
+//aid in its loop. How old that console's packets are when they get here goes into the packet's spare bytes (Network/RemoteKarts.hpp)
+static void BeforeRH1SendRacer(RKNet::PacketHolder<PulRH1>& packetHolder, PulRH1* packet, u32 len) {
+    register u32 aid;
+    asm(mr aid, r17;);
+    BeforeRH1Send(packetHolder, packet, len);
+    AddPacketAge(*packetHolder.packet, static_cast<u8>(aid));
+}
+kmCall(0x806550e4, BeforeRH1SendRacer);
 
 static void AfterRH1Reception(register u8* aidArrDest, const RKNet::PacketHolder<PulRH1>& holder, u32 len) {
 

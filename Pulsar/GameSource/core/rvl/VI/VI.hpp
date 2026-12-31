@@ -4,6 +4,7 @@
 namespace VI {
 typedef void (*RetraceCallback)(u32 retraceCount);
 void* GetNextFrameBuffer(); //801bab24
+void WaitForRetrace(); //801b99ec
 
 enum TVMode {
     VI_TVMODE_NTSC_INT, //NTSC INTERLACING

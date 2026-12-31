@@ -37,6 +37,9 @@ enum Context {
     PULSAR_MODE_KO,
     PULSAR_STARTOPTWW,
     PULSAR_STARTOTTWW,
+    //the host turned Smooth Netcode off: the room plays with the game's own netcode (Network::IsSmoothNetcode). Only in netMgr.hostContext. Off and
+    //not on, so that in a room whose host has an older version, which doesn't send it, the consoles that have it still use it
+    PULSAR_GAMENETCODE,
     PULSAR_CONTEXT_COUNT,
 };
 

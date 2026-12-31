@@ -24,6 +24,22 @@ void getRTCTimeInMs(u32& out) {
 }
 
 static u32 raceStartTime = 0;
+static bool hasClock = false;  // NoteOwnClock has begun in this race
+
+static vu32 s_behind = 0;  // written here, read by the network thread as well
+u32 GetMillisecondsBehind() {
+    return s_behind;
+}
+
+static void NoteOwnClock(u32 currentTime, bool isStart) {
+    static u32 startDistance = 0;
+    if (!Dolphin::IsEmulator())
+        return;
+    const u32 distance = currentTime - static_cast<u32>(OS::TicksToMilliseconds(OS::GetTime()));
+    if (isStart)
+        startDistance = distance - s_behind;  // goes on from where the last race left it
+    s_behind = distance - startDistance;
+}
 
 void EveryFrame(ElineMgr* _this) {
     _this->Update();
@@ -33,15 +49,18 @@ void EveryFrame(ElineMgr* _this) {
         return;
     }
 
+    // From the race's first frame on: the consoles measure the ways between them in the countdown already
+    u32 currentTime;
+    getRTCTimeInMs(currentTime);
+    NoteOwnClock(currentTime, !hasClock);
+    hasClock = true;
+
     if (Raceinfo::sInstance->timerMgr->raceFrameCounter == 0) {
         return;
     }
 
     if (raceStartTime == 0)
-        getRTCTimeInMs(raceStartTime);
-
-    u32 currentTime;
-    getRTCTimeInMs(currentTime);
+        raceStartTime = currentTime;
 
     u32 expectedNumberOfRaceFrames = (u32)((currentTime - raceStartTime) / SystemManager::sInstance->frameDuration);
     if (Raceinfo::sInstance->timerMgr->raceFrameCounter < expectedNumberOfRaceFrames) {
@@ -53,6 +72,7 @@ void EveryFrame(ElineMgr* _this) {
 void InitNewRace(RacedataScenario* scenario) {
     scenario->UpdateFromPrevRace();
     raceStartTime = 0;
+    hasClock = false;
     OS::Report("New race started\n");
 }
 

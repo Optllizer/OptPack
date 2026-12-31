@@ -33,6 +33,12 @@ bool IsEmulator();
 bool GetElapsedTime(u32& elapsedTime);
 
 /**
+ * @brief How many milliseconds this console's clock has fallen behind in online races: a Dolphin that can't keep up has a slow clock, too
+ * @return Always 0 on a Wii. Goes back a little when Dolphin catches up
+ */
+u32 GetMillisecondsBehind();
+
+/**
  * @brief Get the version of Dolphin
  * @param version Output string version
  * @param length Length of the output string buffer

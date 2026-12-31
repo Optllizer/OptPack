@@ -29,6 +29,7 @@ Credits:
 - Gabriela for providing support, fixing bugs, and providing code for No Bullet Bill Icon.
 - teknecal for sample HTTP source.
 - RR Team for multiple features like Display FC
+- patchzyy for the netcode behind Smooth Netcode, from [Retro Rewind](https://github.com/Retro-Rewind-Team/rr-pulsar/commit/536f4016bc7cba3f8591aa963299a04072499486) (GPL-3.0, see LICENSE-GPL3.txt)
 - MKW-SP for Input Display
 - Renverse for general support and helping with development
 - Other Code Authors all listed on the Wiki Page [Wiki](https://wiki.tockdom.com/wiki/OptPack)
