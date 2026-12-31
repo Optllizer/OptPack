@@ -44,6 +44,7 @@ public:
 }; //0x24
 
 class FontMgr {
+public:
     FontMgr(); //805d130c
     ~FontMgr(); //805d132c
     static FontMgr* sInstance; //809c1bf8

@@ -323,6 +323,7 @@
 809c18f8-809c18fb: -0x47e8
 809c1918-809c191b: -0x47e8
 809c19b8-809c19bb: -0x4820
+809c1bf8-809c1bfb: -0x4800 # Text::FontMgr::sInstance (My Stuff, IO/StartFiles.cpp): every place of the US code that uses it says so
 809c1e38-809c1e3b: -0x4930
 809c1f50-809c20ef: -0x47C0
 809c20f0-809c20f7: -0x47c8
@@ -382,6 +383,7 @@
 80174ef4-8017596f: +0x288
 80175978-80176b57: +0x278
 80176d68-801774cf: +0x290
+80177724-80177733: +0x118 # HBM::SetAdjustFlag (My Stuff, IO/StartFiles.cpp): the Korean game's HOME Menu library is a newer one
 80178514-80178e8b: +0x390
 8017a0bc-8017ac73: +0x2f0
 8017b338-8017b73b: +0x458
@@ -394,8 +396,8 @@
 80276054-8027b000: -0x12150
 802a3d60-803858df: -0x12000
 80385fc0-8038917b: -0x11fe0
-805103b4-8051d72b: -0x11fe0
-8051e488-8052a323: -0x11fdc
+805103b4-8051d827: -0x11fe0
+8051d828-8052a323: -0x11fdc # one instruction more in HomeMenuMgr's constructor (My Stuff, IO/StartFiles.cpp)
 8052a338-805c08cb: -0x11fa8
 805c08d4-805cc0a7: -0x11f9c
 805cc220-805ceadf: -0x12040
