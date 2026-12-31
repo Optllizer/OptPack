@@ -151,10 +151,52 @@ PostAddFileFromMemoryA__5GHTTPFPPQ25GHTTP7GHIPostPCcPCviPCcPCc = 0x80113944
 
 #DVD
 ConvertPathToEntryNum__3DVDFPCc = 0x8015DF4C
+DVDConvertPathToEntryNum2nd = 0x8015df50
 FastOpen__3DVDFiPQ23DVD8FileInfo = 0x8015e254
 Open__3DVDFPCcPQ23DVD8FileInfo = 0x8015e2bc
 Close__3DVDFPQ23DVD8FileInfo = 0x8015e568
 ReadPrio__3DVDFPQ23DVD8FileInfoPviii = 0x8015e834
+
+#My Stuff: the files loaded at the start (IO/StartFiles.cpp, IO/FileCheck.cpp)
+SleepTicks__2OSFUx = 0x801aaca8
+DCStoreRange__2OSFPvUi = 0x801a165c
+OSCancelAlarm = 0x801a0964
+DestroyExpHeap__3MEMFPQ23MEM9iHeapHead = 0x80198d58
+InitHandle__3ARCFPvPQ23ARC6Handle = 0x80124500
+Open__3ARCFPQ23ARC6HandlePCcPQ23ARC8FileInfo = 0x801245a0
+FastOpen__3ARCFPQ23ARC6HandleiPQ23ARC8FileInfo = 0x80124844
+ConvertPathToEntrynum__3ARCFPQ23ARC6HandlePCc = 0x80124894
+GetStartAddrInMem__3ARCFPQ23ARC8FileInfo = 0x80124cc0
+getExpandSize__Q23EGG6DecompFPUc = 0x8021997c
+decodeSZS__Q23EGG6DecompFPUcPUc = 0x80218c2c
+GetFile__11ArchiveFileCFPCcPUi = 0x80519420
+LoadArchive__10ArchiveMgrF13ArchiveSourcePQ23EGG4HeapPCc = 0x80540450
+ArchiveMgrExecuteTask = 0x80541c48
+GameNewArray = 0x80229df0
+TPLBind = 0x801b7410
+ResFontSetResource = 0x800b28d0
+GameFontInit = 0x805d1214
+sInstance__Q24Text7FontMgr = 0x809c1bf8
+GetArcFilePath__3RFLFv = 0x800bc6e0
+MiiPartsLoader = 0x800bc420
+MiiPartsReadHeader = 0x800bc810
+HomeMenuLoadFile = 0x8051d5e8
+HomeStopSounds = 0x801770ac
+HomeDeleteSpeaker = 0x801763a8
+Create__3HBMFPCQ23HBM8DataInfo = 0x801773d0
+SetAdjustFlag__3HBMFi = 0x80177724
+sInstance__11HomeMenuMgr = 0x809bd6f8
+homeRemoteTimers = 0x80344860
+homeSpeaker = 0x80344930
+homeSound = 0x80344938
+homeButton = 0x80344950
+ArcPlayerStopAllSound = 0x80210fec
+DisposeCallbackMgrGet = 0x80090c00
+DisposeCallbackErase = 0x80090d30
+AudioFilesInit = 0x806feaa0
+AudioLoadControlsGroup = 0x807175a0
+GameHeapSetType = 0x806fe084
+CreateInstance__8GlobeMgrFv = 0x8074d650
 
 #ISFS
 CreateDir__4ISFSFPCcUcQ23IOS4ModeQ23IOS4ModeQ23IOS4Mode = 0x80169e74
@@ -371,6 +413,7 @@ GXLoadPosMtxImm = 0x8023040c
 #IPC
 Open__3IOSFPCcQ23IOS4Mode = 0x801938f8
 Open2ndInst__3IOSFPCcQ23IOS4Mode = 0x801938fc
+IOSOpen2nd = 0x801938fc
 Close__3IOSFi = 0x80193ad8
 Read__3IOSFiPvi = 0x80193c80
 Write__3IOSFiPCvi = 0x80193e88

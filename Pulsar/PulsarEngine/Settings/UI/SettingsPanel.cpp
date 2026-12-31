@@ -4,6 +4,7 @@
 #include <Settings/UI/ExpFroomPage.hpp>
 #include <Settings/UI/ExpWFCMainPage.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
+#include <IO/StartFiles.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -90,7 +91,9 @@ void SettingsPanel::OnInit() {
             this->radioSettings[i][radioIdx] = settings.GetSettingValue(static_cast<Settings::Type>(i), radioIdx);
         }
         for(int scrollerIdx = 0; scrollerIdx < Settings::Params::scrollerCount[i]; ++scrollerIdx) {
-            this->scrollerSettings[i][scrollerIdx] = settings.GetSettingValue(static_cast<Settings::Type>(i), scrollerIdx + 6);
+            u8 value = settings.GetSettingValue(static_cast<Settings::Type>(i), scrollerIdx + 6);
+            if(value >= Settings::Params::optionsPerPagePerScroller[i][scrollerIdx]) value = 0; //ex. a scroller the settings file didn't have yet
+            this->scrollerSettings[i][scrollerIdx] = value;
         }
     }
     MenuInteractable::OnInit();
@@ -274,6 +277,18 @@ ManipulatorManager& SettingsPanel::GetManipulatorManager() {
 }
 
 void SettingsPanel::LoadPrevMenuAndSaveSettings(PushButton& button) {
+    /*My Stuff: when the setting now gives other fonts, another sound bank, Mii parts or HOME Menu (IO/StartFiles.cpp), the offline menu the settings were opened from is made once
+    more, so that the change is there at once. Online it comes with the next menu or race: a room or a login would end here*/
+    const bool isOptions = this->prevPageId == PAGE_OPTIONS;
+    const bool isSaved = isOptions || this->prevPageId == PAGE_SINGLE_PLAYER_MENU;
+    if(isSaved) {
+        this->SaveSettings(true);
+        if(StartFiles::NeedsSwitch()) {
+            this->nextPageId = PAGE_NONE; //or this page would come back while the screen gets dark
+            this->ChangeSectionBySceneChange(isOptions ? SECTION_OPTIONS : SECTION_SINGLE_P_FROM_MENU, 0, button.GetAnimationFrameSize());
+            return;
+        }
+    }
     this->LoadPrevPage(button);
     const Section* section = SectionMgr::sInstance->curSection;
     /*if(this->prevPageId == PAGE_OPTIONS) section->Get<ExpOptions>()->topSettingsPage = static_cast<PulPageId>(this->pageId);*/
@@ -283,7 +298,7 @@ void SettingsPanel::LoadPrevMenuAndSaveSettings(PushButton& button) {
         this->nextPageId = PAGE_NONE; //FriendRoom's OnResume is important
     }
     //else if(this->prevPageId == PAGE_SINGLE_PLAYER_MENU) ExpSinglePlayer::topSettingsPage = static_cast<PulPageId>(this->pageId);
-    this->SaveSettings(true);
+    if(!isSaved) this->SaveSettings(true);
 }
 
 //On Save Click/Back Press, is called and updates PulsarSettings

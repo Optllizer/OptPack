@@ -26,6 +26,7 @@ void TicksToCalendarTime(u64 time, CalendarTime* result);
 void Report(const char* format, ...);
 u64 GetTime();
 u32 GetTick();
+void SleepTicks(u64 ticks); //801aaca8
 void Fatal(GX::Color foreground, GX::Color background, const char* message);
 int CalcCRC32(void* data, u32 length);
 int DisableInterrupts(); //801a65ac

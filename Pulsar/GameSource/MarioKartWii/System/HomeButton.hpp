@@ -24,6 +24,7 @@ public:
     void Calc(); //8051e114
     void Draw(); //8051e7e8
 
+    void* buffer; //0x4 0x80000 bytes, dataInfo.mem too: all the menu makes lies in it
     HBM::DataInfo dataInfo; //0x8
     void* homeBtnIconTPL; //0x48
     bool isActive; //0x4c
@@ -37,6 +38,7 @@ public:
     HBM::SelectBtnNum selectBtnNum; //0x2ac
     bool pointerStatusBeforeActivation[4]; //0x2b0 so that they can be restored
 }; //0x2b4
+size_assert(HomeMenuMgr, 0x2b4);
 
 
 #endif

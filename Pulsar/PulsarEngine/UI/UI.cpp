@@ -1,5 +1,6 @@
 #include <MarioKartWii/UI/Page/RaceHUD/RaceHUD.hpp>
 #include <UI/UI.hpp>
+#include <IO/StartFiles.hpp>
 #include <PulsarSystem.hpp>
 
 //Expanded Pages:
@@ -30,6 +31,7 @@ kmWrite32(0x80635058, 0x60000000);
 
 void ExpSection::CreatePages(ExpSection& self, SectionId id) {
     const System* system = System::sInstance;
+    StartFiles::RedrawMiis();
     self.CreateSectionPages(id);
     memset(&self.pulPages, 0, sizeof(Page*) * PULPAGE_MAX);
     self.CreatePulPages();
