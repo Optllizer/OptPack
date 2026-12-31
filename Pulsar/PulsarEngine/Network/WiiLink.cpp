@@ -4,7 +4,9 @@
 #include <core/rvl/DWC/DWC.hpp>
 #include <core/rvl/DWC/NHTTP.hpp>
 #include <core/rvl/ipc/ipc.hpp>
+#include <core/rvl/OS/OS.hpp>
 #include <kamek.hpp>
+#include <Network/OnlineMode.hpp>
 
 #ifndef _WIILINK_
 #define _WIILINK_
@@ -13,6 +15,113 @@ static u8 s_payloadBlock[PAYLOAD_BLOCK_SIZE + 0x20];
 static void *s_payload = nullptr;
 static bool s_payloadReady = false;
 static u8 s_saltHash[SHA256_DIGEST_SIZE];
+
+//What the payload's patches overwrite in the game, noted before its entry function applies them, so that Direct Join can take the payload
+//back out (Pulsar::Network::UnloadRWFCPayload): the game is then as it was before Retro WFC, and the next Retro WFC login downloads
+//the payload and applies it again
+struct SavedPatch {
+    u32 address;
+    u16 size;
+    u16 offset; //in s_savedBytes
+};
+static const u32 s_maxSavedPatches = 1024;
+static const u32 s_maxSavedBytes = 0x4000;
+static SavedPatch s_savedPatches[s_maxSavedPatches];
+static u8 s_savedBytes[s_maxSavedBytes];
+static u32 s_savedPatchCount = 0;
+static u32 s_savedByteCount = 0;
+
+static void RestorePatchedCode()
+{
+    const int level = OS::DisableInterrupts();
+    //last noted first: where two patches overlap, the first one noted has what the game had
+    while (s_savedPatchCount > 0)
+    {
+        const SavedPatch &saved = s_savedPatches[--s_savedPatchCount];
+        memcpy(reinterpret_cast<void *>(saved.address), &s_savedBytes[saved.offset], saved.size);
+        Pulsar::Network::FlushCode(saved.address, saved.size);
+    }
+    s_savedByteCount = 0;
+    OS::RestoreInterrupts(level);
+}
+
+//Notes what is at [address, address + size) before the payload changes it: the game's code and data, in MEM1. A patch of the payload itself
+//needs no undoing: the block is cleared for the next download
+static void NoteBytes(const u8 *block, u32 address, u32 size)
+{
+    if (address < 0x80000000 || address >= 0x81800000 || size == 0 || size > 0x1000 || address + size > 0x81800000)
+    {
+        return;
+    }
+    if (address + size > u32(block) && address < u32(block) + PAYLOAD_BLOCK_SIZE)
+    {
+        return;
+    }
+    if (s_savedPatchCount >= s_maxSavedPatches || s_savedByteCount + size > s_maxSavedBytes)
+    {
+        OS::Report("[Pulsar] RWFC payload: no room to note the patch at %08x (%u bytes)\n", address, size);
+        return;
+    }
+
+    SavedPatch &saved = s_savedPatches[s_savedPatchCount++];
+    saved.address = address;
+    saved.size = size;
+    saved.offset = s_savedByteCount;
+    memcpy(&s_savedBytes[s_savedByteCount], reinterpret_cast<const void *>(address), size);
+    s_savedByteCount += size;
+}
+
+static void SavePatchedCode(const u8 *block)
+{
+    const wwfc_payload *payload = reinterpret_cast<const wwfc_payload *>(block);
+    const u32 listStart = payload->info.patch_list_offset;
+    const u32 listEnd = payload->info.patch_list_end;
+    if (listStart >= listEnd || listEnd > payload->header.total_size)
+    {
+        return;
+    }
+
+    //What each kind writes, as the payload's own Patch::ApplyPatch does it (wfc-patcher-wii, payload/wwfcPatch.cpp)
+    const wwfc_patch *end = reinterpret_cast<const wwfc_patch *>(block + listEnd);
+    for (const wwfc_patch *patch = reinterpret_cast<const wwfc_patch *>(block + listStart); patch + 1 <= end; patch++)
+    {
+        switch (patch->type)
+        {
+        case WWFC_PATCH_TYPE_WRITE:
+            NoteBytes(block, patch->address, patch->arg1);
+            break;
+        case WWFC_PATCH_TYPE_BRANCH:
+        case WWFC_PATCH_TYPE_CALL:
+        case WWFC_PATCH_TYPE_WRITE_POINTER: //the friend room pages' vtable slots of its "Open Host" feature
+            NoteBytes(block, patch->address, 4);
+            break;
+        case WWFC_PATCH_TYPE_BRANCH_HOOK: //and the branch back at arg1, in the game when its top bit is set (else in the payload)
+            NoteBytes(block, patch->address, 4);
+            NoteBytes(block, (patch->arg1 & 0x80000000) != 0 ? patch->arg1 : u32(block) + patch->arg1, 4);
+            break;
+        case WWFC_PATCH_TYPE_BRANCH_CTR:
+        case WWFC_PATCH_TYPE_BRANCH_CTR_LINK:
+            NoteBytes(block, patch->address, 16);
+            break;
+        default: //a kind added to the payload after this was written (the server updates it): the most the known kinds write at one place
+            OS::Report("[Pulsar] RWFC payload: unknown patch kind %u at %08x, 16 bytes noted\n", patch->type, patch->address);
+            NoteBytes(block, patch->address, 16);
+            break;
+        }
+    }
+}
+
+namespace Pulsar
+{
+namespace Network
+{
+void UnloadRWFCPayload()
+{
+    RestorePatchedCode();
+    s_payloadReady = false;
+}
+} // namespace Network
+} // namespace Pulsar
 
 extern "C"
 {
@@ -137,6 +246,12 @@ s32 HandleResponse(u8 *block)
         reinterpret_cast<s32 (*)(wwfc_payload *)>(
             reinterpret_cast<u8 *>(payload) + payload->info.entry_point);
 
+    // For Direct Join: what this payload is about to patch. A payload that was
+    // applied before and not taken out (its entry failed) is taken out first,
+    // so that what is noted is the game's own code
+    RestorePatchedCode();
+    SavePatchedCode(block);
+
     return entryFunction(payload);
 }
 
@@ -169,7 +284,9 @@ kmBranchDefCpp(
     0x800ed6e8, 0, void, int param_1, int param_2, int param_3, int param_4,
     int param_5, int param_6)
 {
-    if (s_payloadReady)
+    // Direct Join logs in to no server (its login gate skips the login, so it
+    // never gets here), and must never fetch Retro WFC's payload
+    if (s_payloadReady || Pulsar::Network::IsDirectJoinPicked())
     {
         DWCi_Auth_SendRequest(
             param_1, param_2, param_3, param_4, param_5, param_6);

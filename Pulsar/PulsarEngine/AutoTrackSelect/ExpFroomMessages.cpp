@@ -4,6 +4,7 @@
 #include <SlotExpansion/CupsConfig.hpp>
 #include <SlotExpansion/UI/ExpansionUIMisc.hpp>
 #include <Gamemodes/OnlineTT/OTTRegional.hpp>
+#include <DirectJoin/DirectJoin.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -110,7 +111,13 @@ kmCall(0x805e4df4, CorrectRoomStartButton);
 static void OnStartButtonFroomMsgActivate() {
     register ExpFroomMessages* msg;
     asm(mr msg, r31;);
-    msg->msgCount = 6;  // 4 normal + 6 worldwide options
+    //Direct Join: no server to match on, so no worldwide starts
+    if(Pulsar::DirectJoin::Mgr::IsActive()) {
+        msg->msgCount = 4; //Hide the Worldwide options, restrict to standard VS/Team/Battle
+    }
+    else {
+        msg->msgCount = 6;  // 4 normal + 2 worldwide options
+    }
 }
 kmCall(0x805dc480, OnStartButtonFroomMsgActivate);
 

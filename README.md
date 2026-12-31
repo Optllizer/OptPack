@@ -30,6 +30,7 @@ Credits:
 - teknecal for sample HTTP source.
 - RR Team for multiple features like Display FC
 - MKW-SP for Input Display
+- WiiLink for the packet checks in Direct Connection, re-implemented from [wfc-patcher-wii](https://github.com/WiiLink24/wfc-patcher-wii). Online communications credit to WiiLink WFC - https://wfc.wiilink.ca
 - Renverse for general support and helping with development
 - Other Code Authors all listed on the Wiki Page [Wiki](https://wiki.tockdom.com/wiki/OptPack)
 - All Staff Ghosts who helped create all ghosts.

@@ -12,6 +12,9 @@
 #include <UI/UI.hpp>
 #include <MarioKartWii/Kart/KartLink.hpp>
 #include <Settings/Settings.hpp>
+#include <MarioKartWii/UI/Page/Menu/MainMenu.hpp>
+#include <UI/OnlineModePopup.hpp>
+#include <Network/OnlineMode.hpp>
 
 
 
@@ -34,6 +37,20 @@ static PageId AfterWifiResults(PageId id) {
 }
 kmBranch(0x80646754, AfterWifiResults);
 
+
+//The main menu's Retro WFC buttons first ask: Retro WFC or Direct Join (OnlineModePopup)
+static void MainMenuOnActivate(Pages::MainMenu* page) {
+    page->Pages::MainMenu::OnActivate(); //what the page's vtable held
+    OnlineModePopup::OnMainMenuActivate(*page);
+}
+kmWritePointer(0x808da0d0, MainMenuOnActivate); //Pages::MainMenu's vtable, OnActivate
+
+//the main menu is back in front: the Retro WFC or Direct Join question has closed, if that is what was over it
+static void MainMenuOnResume(Pages::MainMenu* page) {
+    page->Pages::Menu::OnResume(); //what the page's vtable held
+    OnlineModePopup::OnMainMenuResume(*page);
+}
+kmWritePointer(0x808da0f4, MainMenuOnResume); //Pages::MainMenu's vtable, OnResume
 
 //Credit to Kazuki for making the original ASM code, and Brawlbox for porting it to C++
 static void LaunchRiivolutionButton(SectionMgr* sectionMgr) {
@@ -133,6 +150,7 @@ u8 ModifyCheckRankings() {
     asm(mr ttEnd, r28;);
     register float animLength;
     asm(fmr animLength, f31;);
+    if(Network::IsDirectJoinPicked()) Network::SetOnlineMode(Network::ONLINEMODE_RWFC); //"Go to Retro WFC" is Retro WFC, not Direct Join
     ttEnd->ChangeSectionBySceneChange(SECTION_P1_WIFI, 0, animLength);
     return 0;
     //ttEnd->EndStateAnimated(0, animLength);

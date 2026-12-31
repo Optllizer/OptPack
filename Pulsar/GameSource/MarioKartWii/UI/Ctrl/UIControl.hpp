@@ -89,6 +89,7 @@ public:
 
 
     void SetPosition(float curFrame); //8063d0b8 checks if control is animated
+    void CalcPositions(); //8063d3cc rebuilds positionAndscale[1] and [3] from [0] and the parent, then does the children; ControlLoader calls it after reading the brctr
     bool PlaySound(u32 soundId, u32 r5); //8063d74c
     bool HoldSound(u32 soundId, u32 r5); //8063d770
     void StopSound(u32 soundId, int fadeFrames); //8063d764

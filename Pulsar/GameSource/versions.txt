@@ -300,7 +300,7 @@
 808b59f4-808b5cbf: -0x48c0
 808b5cd8-808b5cdb: -0x48bc
 808BBEC8-808BE908: -0x6430
-808bfaf0-808bfaff: -0x65b0
+808bfaa4-808bfaff: -0x65b0
 808c069c-808C06FF: -0x66b0
 808cb550-808cb553: -0x5508
 808d1dd0-808d1e2b: -0x3a98
@@ -338,6 +338,9 @@
 809c2f38-809c361b: -0x47f8
 809c36a0-809c38cf: -0x4808
 809c4680-809c4683: -0x48c0
+#Found in the USA StaticR (by the game's relocations or by content); Kamek keeps an address no range maps, so these were PAL on NTSC
+808b8df8-808b8e5b: +0x1bf0 # Pages::FriendRoomWaiting vtable (Direct Join)
+808da0a0-808da137: -0x6220 # Pages::MainMenu vtable (Direct Join's main menu question)
 #
 [J]
 80000000-80008023: +0x0
@@ -364,6 +367,8 @@
 809bd6e8-809bd70b: -0xfa0
 809bd70c-809bd70f: -0xfa0
 809bd728-809c4683: -0xfa0
+#Found in the JPN StaticR; this was PAL on RMCJ
+808b8df8-808b8e5b: -0xeb0 # Pages::FriendRoomWaiting vtable (Direct Join)
 #
 [K]
 80000000-800074db: +0x0

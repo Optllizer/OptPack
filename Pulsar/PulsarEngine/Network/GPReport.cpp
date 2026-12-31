@@ -3,11 +3,17 @@
 #include <core/GS/GP/GPTypes.hpp>
 #include <core/GS/GP/GPUtility.hpp>
 #include <core/rvl/DWC/DWCMatch.hpp>
+#include <Network/OnlineMode.hpp>
 
 namespace Pulsar {
 namespace Network {
 
 void Report(const char* key, const char* string) {
+    //Reports go to Retro WFC's server, over its connection to it: Direct Join has neither (it never logs in, so that connection was never made)
+    if (IsDirectJoinPicked()) {
+        return;
+    }
+
     DWC::MatchControl* matchControl = DWC::MatchControl::sInstance;
     if (matchControl == nullptr) {
         return;

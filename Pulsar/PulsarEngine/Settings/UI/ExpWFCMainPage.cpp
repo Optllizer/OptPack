@@ -3,6 +3,8 @@
 #include <Settings/UI/ExpWFCMainPage.hpp>
 #include <UI/UI.hpp>
 #include <PulsarSystem.hpp>
+#include <Network/OnlineMode.hpp>
+#include <DirectJoin/DirectJoinUI.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -25,6 +27,13 @@ void ExpWFCMain::OnInit() {
     this->topSettingsPage = SettingsPanel::id;
 
     // this->manipulatorManager.SetGlobalHandler(START_PRESS, this->onStartPress, false, false);
+}
+
+//In Direct Join this menu is of no use (its worldwides start from Direct Join's own first question, DirectJoin/DirectWorldwide.cpp): the
+//game only comes here with B on the mode page after it, or when a worldwide room has ended, and it goes back to that first question
+void ExpWFCMain::OnActivate() {
+    WFCMainMenu::OnActivate();
+    if(Network::IsDirectJoinPicked()) DirectJoin::LeaveToFirstQuestion();
 }
 
 void ExpWFCMain::OnSettingsButtonClick(PushButton& pushButton, u32 r5) {
