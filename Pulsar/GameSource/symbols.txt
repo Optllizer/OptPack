@@ -126,6 +126,7 @@ Patch_LoginPrintHeader = 0x80276054
 Patch_WiimmfiURLs = 0x8027a404
 Patch_AuthserverHosts = 0x8027a474
 SSL_Initialised = 0x80386d4c
+recvfrom = 0x800f1340
 
 #DWC
 Printf__3DWCFUiPCce = 0x800cd068
