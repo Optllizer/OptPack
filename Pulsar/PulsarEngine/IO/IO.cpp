@@ -9,11 +9,13 @@ namespace Pulsar {
 IO* IO::sInstance = nullptr;
 
 IO* IO::CreateInstance(IOType type, EGG::Heap* heap, EGG::TaskThread* const taskThread) {
-    IO* io;
-    if(type != IOType_RIIVO) io = new (heap) NANDIO(type, heap, taskThread);
-    else io = new (heap) RiivoIO(type, heap, taskThread);
-    IO::sInstance = io;
-    return io;
+    IO::sInstance = IO::CreateSeparate(type, heap, taskThread);
+    return IO::sInstance;
+}
+
+IO* IO::CreateSeparate(IOType type, EGG::Heap* heap, EGG::TaskThread* const taskThread) {
+    if(type != IOType_RIIVO) return new (heap) NANDIO(type, heap, taskThread);
+    return new (heap) RiivoIO(type, heap, taskThread);
 }
 
 //FILE

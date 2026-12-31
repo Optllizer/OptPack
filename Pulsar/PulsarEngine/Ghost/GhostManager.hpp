@@ -98,7 +98,8 @@ private:
     u32 favGhostFileIndex[2]; //0x2c for saving and loading
     bool areGhostsSaving; //0x34
     s32 expertEntryNum; //0x38
-    u32 reservedPadding[5];
+    u32 replacedCRC32; //0x3c set by Init, 0 if the track isn't a replaced regular track
+    u32 reservedPadding[4];
 
     alignas(0x40) RKG rkg; //0x80 aligned for file operations
     Leaderboard leaderboard; //aligned for file operations

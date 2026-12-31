@@ -58,6 +58,7 @@ class ArchiveMgr {
 public:
     ArchiveMgr(); //8053fcec
     static ArchiveMgr* sInstance; //809bd738
+    static const char* courseFileNames[]; //808b3984 by CourseId, without folder and .szs
     static ArchiveMgr* CreateInstance(); //8053fc4c
     static void DestroyInstance(); //8053fc9c
     virtual ~ArchiveMgr(); //8053ff1c vtable 808b3bfc

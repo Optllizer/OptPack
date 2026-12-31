@@ -116,7 +116,7 @@ class RiivoIO : public IO {
     s32 GetDevice_fd() const;
     RiivoMode GetRiivoMode(u32 mode) const;
 
-    friend IO* IO::CreateInstance(IOType type, EGG::Heap* heap, EGG::TaskThread* const taskThread);
+    friend IO* IO::CreateSeparate(IOType type, EGG::Heap* heap, EGG::TaskThread* const taskThread);
 };
 
 struct RiivoStats {

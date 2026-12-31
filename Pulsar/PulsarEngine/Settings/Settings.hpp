@@ -9,9 +9,22 @@
 #include <Ghost/GhostManager.hpp>
 
 namespace Pulsar {
+class IO;
 namespace Ghosts { class Mgr; }
 namespace UI { class SettingsPanel; }
 namespace Settings {
+
+//"Trophy.pul" in a track's ghost folder, see Trophies.cpp
+struct TrophyFile {
+    static const u32 fileMagic = 'TRPH';
+    static const u32 fileVersion = 1;
+    Pulsar::SectionHeader header;
+    u32 crc32; //0xc of the track
+    u8 variantIdx; //0x10 always 0, a trophy counts for all variants
+    u8 hasTrophy[4]; //0x11 one per TTMode
+    u8 reserved[3];
+}; //0x18
+size_assert(TrophyFile, 0x18);
 
 class Hook : public DoFuncsHook {
     static DoFuncsHook* settingsHooks;
@@ -33,7 +46,17 @@ private:
     Binary* rawBin;
 
 
-    TrackTrophy* FindTrackTrophy(u32 crc32, TTMode mode) const;
+    //Trophies.cpp
+    void InitTrophies();
+    static void LoadTrophies(Mgr* self);
+    void MoveTrophiesToFiles();
+    void CountTrophies();
+    s32 GetTrophyIdx(PulsarId id) const;
+    void ReadTrophyFile(PulsarId id, u8& flags) const;
+    bool WriteTrophyFile(PulsarId id) const;
+    void AddTrophy(PulsarId id, TTMode mode);
+    void SaveTrophy(); //writes the file of the last AddTrophy, on the task thread
+
     void AdjustSections();
     void SetSettingValue(Type type, u32 setting, u8 value);
     void SetUserSettingValue(UserType type, u32 setting, u8 value);
@@ -47,17 +70,17 @@ private:
         System::sInstance->taskThread->Request(&Mgr::SaveTask, nullptr, 0);
     }
     void Save();
-    void AddTrophy(u32 crc32, TTMode mode);
     void SetLastSelectedCup(PulsarCupId id) { this->rawBin->GetSection<MiscParams>().lastSelectedCup = id; }
 
 public:
-    Mgr() : rawBin(nullptr) {}
+    Mgr() : rawBin(nullptr), trophyFlags(nullptr), trophyIO(nullptr), trophyToSave(PULSARID_NONE) {
+        for(int i = 0; i < 4; ++i) this->trophyCount[i] = 0;
+    }
     static const Mgr& Get() { return *sInstance; }
 
-    bool HasTrophy(u32 crc32, TTMode mode) const;
     bool HasTrophy(PulsarId id, TTMode mode) const;
     u16 GetTotalTrophyCount(TTMode mode) const { return totalTrophyCount[mode]; }
-    int GetTrophyCount(TTMode mode) const { return this->rawBin->GetSection<TrophiesHolder>().trophyCount[mode]; }
+    int GetTrophyCount(TTMode mode) const { return ut::Min(this->trophyCount[mode], this->totalTrophyCount[mode]); }
     PulsarCupId GetSavedSelectedCup() const { return this->rawBin->GetSection<MiscParams>().lastSelectedCup; }
 
     //GP
@@ -79,13 +102,17 @@ public:
 
 
 private:
+    u8* trophyFlags; //one per track, in the order of CupsConfig::ConvertTrack_IdxToPulsarId, bit = TTMode
+    IO* trophyIO; //IO::sInstance can be busy with a ghost on another thread
+    PulsarId trophyToSave;
+    u16 trophyCount[4];
     u16 totalTrophyCount[4];
     u32 pulsarPageCount;
     u32 userPageCount;
 
     friend class System;
     friend class UI::SettingsPanel;
-    //Two ghosts functions which save the settings
+    //Two ghosts functions which save the trophies
     friend bool Ghosts::Mgr::SaveGhost(const RKSYS::LicenseLdbEntry& entry, u32 ldbPosition, bool isFlap);
     friend void Ghosts::Mgr::CreateAndSaveFiles(Ghosts::Mgr* manager);
 };
